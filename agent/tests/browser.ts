@@ -61,6 +61,27 @@ try {
     const now = await s.evaluate(() => ({ alive: (window as any).alive, path: location.pathname, top: document.querySelector("#found")?.getBoundingClientRect().top ?? -1 }));
     check(now.alive && now.path === "/policies/shipping" && now.top > 0 && now.top < 500 && await s.locator("#support-agent .panel").isVisible(), `a site that changes pages without reloading keeps the chat, and lands on the words (${JSON.stringify(now)})`);
     await s.close(); }
+  // The size of the chat: edges, full screen, keyboard, and never larger than the window.
+  { const s = await browser.newPage({ viewport: { width: 1280, height: 800 } }); await s.goto("http://localhost:3300/help"); await s.getByRole("button", { name: "Ask a question" }).click();
+    const w = s.locator("#support-agent .panel"), size = async () => { const b = (await w.boundingBox())!; return `${Math.round(b.width)}x${Math.round(b.height)}`; }, full = s.getByRole("button", { name: "Full screen", exact: true });
+    const pull = async (x: number, y: number, dx: number, dy: number) => { const b = (await w.boundingBox())!; await s.mouse.move(b.x + x, b.y + y); await s.mouse.down(); await s.mouse.move(b.x + x + dx, b.y + y + dy, { steps: 8 }); await s.mouse.up(); };
+    const chat = Array.from({ length: 8 }, (_, i) => [{ me: true, text: `Question ${i}` }, { text: "A long answer that breaks into other lines when the chat gets wider. ".repeat(4) }]).flat();
+    await s.evaluate((t) => sessionStorage.setItem("support-agent-chat", t), JSON.stringify(chat)); await s.reload(); await w.waitFor(); await s.locator("#support-agent #q").focus();
+    const log = s.locator("#support-agent .log"), reading = () => log.evaluate((e) => { const t = e.getBoundingClientRect().top; return Math.round([...e.children][6].getBoundingClientRect().top - t); });
+    await log.evaluate((e) => { e.scrollTop += [...e.children][6].getBoundingClientRect().top - e.getBoundingClientRect().top - 30; }); const was = await reading();
+    await pull(4, 300, -200, 0); check(await size() === "630x700", `size: the left edge makes the chat wider (${await size()})`);
+    await pull(200, 3, 0, 100); check(await size() === "630x600", `size: the top edge makes it lower (${await size()})`);
+    await pull(10, 10, -5000, -5000); check(await size() === "1240x760", `size: the corner stops inside the window (${await size()})`);
+    await pull(10, 10, 5000, 5000); check(await size() === "340x380", `size: it stays large enough to use (${await size()})`);
+    await pull(10, 10, -200, -200); check(await size() === "540x580" && Math.abs(await reading() - was) <= 2, `size: the message being read stays in place (${was} and ${await reading()})`);
+    check(await focused(s) === "q", "size: dragging leaves the cursor in the text box");
+    await s.goto("http://localhost:3300/lamps"); await w.waitFor(); check(await size() === "540x580", "size: remembered on the next page");
+    await s.setViewportSize({ width: 600, height: 500 }); const less = await size(); await s.setViewportSize({ width: 1280, height: 800 }); check(less === "540x460" && await size() === "540x580", `size: fits a smaller window and comes back (${less})`);
+    await full.click(); check(await size() === "1280x800" && await w.getAttribute("aria-modal") === "true", "size: full screen"); let out = false; for (let i = 0; i < 40; i++) { await s.keyboard.press("Tab"); out ||= !(await s.evaluate(() => document.activeElement?.id === "support-agent")); } check(!out, "size: on the full screen, Tab stays in the chat");
+    await s.keyboard.press("Escape"); check(await size() === "540x580" && await w.isVisible(), "size: Escape leaves the full screen first");
+    await s.getByRole("button", { name: /Chat size/ }).focus(); await s.keyboard.press("ArrowLeft"); check(await size() === "564x580", "size: the arrow keys work too");
+    await s.mouse.dblclick((await w.boundingBox())!.x + 3, 400); check(await size() === "430x700", `size: a double-click brings back the normal size (${await size()})`);
+    await s.getByRole("button", { name: "Minimise chat" }).click(); check(await w.isHidden() && await focused(s) === "Ask a question", "size: minimise leaves the button, with the focus on it"); await s.close(); }
   await p.keyboard.type("<img src=x onerror=alert(1)>"); await p.keyboard.press("Enter"); await p.waitForTimeout(400);
   check(!(await p.locator("#support-agent .log img").count()), "typed HTML is shown as text");
   // The typing box: matching questions at once, light on every key, stop, a kept draft, a new chat.
@@ -87,6 +108,7 @@ try {
   await m.getByRole("button", { name: "Ask a question" }).tap(); await m.getByRole("button", { name: "What's your cheapest lamp?" }).tap(); await last(m).getByText("Kulfi Night Light: ₹1,450").waitFor();
   const box = (await m.locator("#support-agent .panel").boundingBox())!; check(box.x === 0 && box.width === 320 && Math.round(box.height) === 640, "phone: chat fills the screen");
   const small = await m.locator("#support-agent").evaluate((h) => [...h.shadowRoot!.querySelectorAll<HTMLElement>(".panel button, .chips a, .panel textarea")].filter((e) => e.offsetParent && (e.offsetHeight < 44 || e.offsetWidth < 44)).length);
+  check(await m.locator("#support-agent .grip:visible, #support-agent .size:visible").count() === 0, "phone: no size controls, the chat fills the screen already");
   check(small === 0, "phone: every control is at least 44 px"); check(await m.locator("#support-agent #q").evaluate((e) => parseFloat(getComputedStyle(e).fontSize)) >= 16, "phone: text size does not trigger zoom");
   check(await m.evaluate(() => document.querySelector("#support-agent")!.shadowRoot!.activeElement?.id !== "q"), "phone: choosing a question does not open the keyboard over the answer");
   if (shots) await m.screenshot({ path: `${shots}/phone-answer.png` });

@@ -23,7 +23,7 @@
   .open{position:fixed;right:max(20px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));z-index:2147483000;display:flex;align-items:center;gap:10px;
     min-height:52px;padding:0 20px 0 16px;border:0;border-radius:26px;background:var(--accent);color:var(--on-accent);font-weight:600;box-shadow:0 1px 2px #0003,0 8px 24px #0000002e;transition:transform .16s ease-out}
   .open:hover{transform:translateY(-2px)}
-  .panel{position:fixed;right:20px;bottom:20px;z-index:2147483001;width:min(430px,calc(100vw - 40px));height:min(700px,calc(100dvh - 40px));display:flex;flex-direction:column;
+  .panel{position:fixed;right:20px;bottom:20px;z-index:2147483001;width:min(var(--w,430px),calc(100vw - 40px));height:min(var(--h,700px),calc(100dvh - 40px));display:flex;flex-direction:column;
     background:var(--panel);border-radius:22px;overflow:hidden;box-shadow:0 0 0 1px #00000014,0 20px 60px #00000033;transform-origin:100% 100%}
   header{display:flex;align-items:center;gap:4px;padding:12px 10px 8px 20px}
   header div{flex:1;min-width:0}
@@ -31,6 +31,22 @@
   header p{font-size:14px;line-height:1.35;color:var(--soft)}
   .x{width:44px;height:44px;flex:none;border:0;border-radius:50%;background:transparent;color:var(--soft);display:grid;place-items:center}
   .x:hover{background:var(--quiet);color:var(--ink)}
+  /* The edges a visitor can drag. The chat stands in the bottom right corner, so it grows up and to the left. */
+  .grip{position:absolute;z-index:1;border:0;padding:0;background:none;touch-action:none}
+  .grip.w{left:0;top:26px;bottom:26px;width:8px;cursor:ew-resize}
+  .grip.n{top:0;left:26px;right:26px;height:8px;cursor:ns-resize}
+  .grip.nw{left:0;top:0;width:26px;height:26px;cursor:nwse-resize;border-radius:22px 0 8px}
+  .grip.nw::after{content:"";position:absolute;left:6px;top:6px;width:13px;height:13px;border:solid var(--edge);border-width:2px 0 0 2px;border-radius:14px 0 0}
+  .grip.w:hover,.grip.n:hover,.sizing .grip.w,.sizing .grip.n{background:var(--line)}
+  .grip.nw:hover::after,.sizing .grip.nw::after{border-color:var(--ink)}
+  @media(pointer:coarse){.grip.w{width:16px}.grip.n{height:14px}.grip.nw{width:44px;height:44px}}
+  .sizing{user-select:none;-webkit-user-select:none}
+  .full{inset:0;width:100%;height:var(--vh,100dvh);top:var(--vt,0);bottom:auto;border-radius:0}
+  .full .grip{display:none}
+  /* Long lines are tiring to read, so on the full screen the conversation stays a column in the middle. */
+  .full .log{padding-inline:max(20px,calc(50% - 380px))}
+  .full form{padding-inline:max(12px,calc(50% - 396px))}
+  .full .hints{left:max(12px,calc(50% - 396px));right:max(12px,calc(50% - 396px))}
   .log{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:12px 20px 24px;display:flex;flex-direction:column;gap:18px}
   .log:focus-visible{outline-offset:-3px}
   .hello{margin-top:auto;display:grid;gap:8px}
@@ -71,7 +87,7 @@
   .hints svg{width:16px;height:16px;color:var(--soft)}
   .note{padding:9px 20px 13px;font-size:13px;line-height:1.4;color:var(--soft);text-align:center;text-wrap:balance}
   .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-  @media(max-width:520px){.panel{inset:0;width:100%;height:var(--vh,100dvh);top:var(--vt,0);bottom:auto;border-radius:0}header{padding-top:max(12px,env(safe-area-inset-top))}.note{padding-bottom:max(12px,env(safe-area-inset-bottom))}}
+  @media(max-width:520px){.grip,.size{display:none}.panel{inset:0;width:100%;height:var(--vh,100dvh);top:var(--vt,0);bottom:auto;border-radius:0}header{padding-top:max(12px,env(safe-area-inset-top))}.note{padding-bottom:max(12px,env(safe-area-inset-bottom))}}
   @media(max-height:480px){.note{display:none}form{padding-bottom:10px}.hello p{display:none}}
   @media(prefers-reduced-motion:no-preference){
     /* Only what the visitor just did may move: opening the chat, or sending a question. Never the chat on a new page. */
@@ -163,7 +179,11 @@
     root.adoptedStyleSheets = [sheet];
 
     const opener = el("button", { className: "open", type: "button", "aria-expanded": "false", "aria-haspopup": "dialog" }, icon("M21 12a8 8 0 0 1-8 8H4l2-3.2A8 8 0 1 1 21 12Z"), "Ask a question");
-    const close = el("button", { className: "x", type: "button", "aria-label": "Close chat" }, icon("M6 6l12 12M18 6L6 18"));
+    const close = el("button", { className: "x", type: "button", "aria-label": "Minimise chat", title: "Minimise" }, icon("M6 12h12"));
+    const BIGGER = "M15 4h5v5M9 20H4v-5M20 4l-6 6M4 20l6-6", SMALLER = "M19 10h-5V5M5 14h5v5M14 10l6-6M10 14l-6 6";
+    const size = el("button", { className: "x size", type: "button" });
+    const corner = el("button", { className: "grip nw", type: "button", "aria-label": "Chat size: change it with the arrow keys", title: "Drag to resize. Double-click for the normal size." });
+    const grips = [corner, el("div", { className: "grip w" }), el("div", { className: "grip n" })];
     const again = el("button", { className: "x", type: "button", "aria-label": "Start a new chat", title: "New chat" }, icon("M12 20h8M16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1 1-4Z"));
     const log = el("div", { className: "log", role: "log", "aria-label": "Conversation", tabIndex: 0 });
     const input = el("textarea", { id: "q", rows: 1, maxLength: config.maxCharacters, placeholder: "Ask a question", autocomplete: "off", enterKeyHint: "send" });
@@ -176,7 +196,7 @@
     const NOTE = "Automated answers from this website. Please don't share personal or payment details.";
     note.textContent = NOTE;
     const panel = el("div", { className: "panel", role: "dialog", "aria-labelledby": "t", hidden: true },
-      el("header", {}, el("div", {}, el("h2", { id: "t" }, `${config.siteName} help`), el("p", {}, "Answers from this website, with links")), again, close), log, form, note);
+      el("header", {}, el("div", {}, el("h2", { id: "t" }, `${config.siteName} help`), el("p", {}, "Answers from this website, with links")), again, size, close), log, form, note, ...grips);
     root.append(opener, panel);
     document.body.append(host);
 
@@ -240,7 +260,7 @@
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
         const place = placeHere(s);
         // On a phone the chat covers the whole page, so it steps aside to show what was asked for.
-        if (small()) toggle(false, false);
+        if (small()) toggle(false, false); else if (isFull()) setFull(false);
         if (!place) {
           if (!isHere(s)) {
             // A site that changes pages without reloading (Next.js, React, Vue) can open the link itself. Then the chat never leaves the screen.
@@ -336,11 +356,74 @@
       status.textContent = found.length ? `${found.length} matching ${found.length === 1 ? "question" : "questions"}. Press the up arrow to choose.` : "";
     }
 
+    const isFull = () => panel.classList.contains("full");
+    /** Does the chat hide the whole page? */
+    const covers = () => small() || isFull();
+    /** Remembers which message is being read. The answer puts it back there after a new size made all lines break differently. */
+    function holdPlace() {
+      const end = log.scrollHeight - log.scrollTop - log.clientHeight < 4;
+      const top = log.getBoundingClientRect().top, all = [...log.children].map((n) => [n, n.getBoundingClientRect()]);
+      // The first message whose beginning can be seen, or else the long one that fills the window.
+      const first = (all.find(([, r]) => r.top >= top && r.top < top + log.clientHeight) || all.find(([, r]) => r.bottom > top) || [])[0];
+      const was = first ? first.getBoundingClientRect().top - top : 0;
+      return () => {
+        if (end) log.scrollTop = log.scrollHeight;
+        else if (first) log.scrollTop += first.getBoundingClientRect().top - log.getBoundingClientRect().top - was;
+      };
+    }
+    const steady = (change) => { const back = holdPlace(); change(); back(); };
+    const modal = () => { if (covers()) panel.setAttribute("aria-modal", "true"); else panel.removeAttribute("aria-modal"); };
+    function setFull(on, seen = true) {
+      steady(() => panel.classList.toggle("full", on));
+      const name = on ? "Exit full screen" : "Full screen";
+      size.replaceChildren(icon(on ? SMALLER : BIGGER));
+      size.setAttribute("aria-label", name);
+      size.title = name;
+      session.set("support-agent-full", on ? "1" : "");
+      modal();
+      if (seen && !calm()) panel.animate([{ opacity: 0.5 }, { opacity: 1 }], 140);
+    }
+    size.onclick = () => setFull(!isFull());
+
+    /** The size a visitor chose, on this device. The styles also keep it inside the window when that becomes smaller. */
+    const SIZE = "support-agent-size";
+    function resize(w, h, back = holdPlace()) {
+      const fitIn = (n, least, room) => Math.round(Math.max(Math.min(least, room), Math.min(n, room)));
+      host.style.setProperty("--w", `${fitIn(w, 340, innerWidth - 40)}px`);
+      host.style.setProperty("--h", `${fitIn(h, 380, innerHeight - 40)}px`);
+      back();
+    }
+    const keepSize = () => local.set(SIZE, JSON.stringify([panel.offsetWidth, panel.offsetHeight]));
+    const normalSize = () => { steady(() => { host.style.removeProperty("--w"); host.style.removeProperty("--h"); }); local.set(SIZE, ""); };
+    for (const grip of grips) {
+      const wide = grip.className !== "grip n", tall = grip.className !== "grip w";
+      grip.onpointerdown = (e) => {
+        if (e.button) return;
+        const { offsetWidth: w, offsetHeight: h } = panel, { clientX: x, clientY: y } = e;
+        const back = holdPlace(); // one for the whole drag, so that nothing drifts
+        let moved = false;
+        grip.setPointerCapture(e.pointerId);
+        panel.classList.add("sizing");
+        grip.onpointermove = (m) => { moved = true; resize(wide ? w + x - m.clientX : w, tall ? h + y - m.clientY : h, back); };
+        grip.onlostpointercapture = () => { grip.onpointermove = null; panel.classList.remove("sizing"); if (moved) keepSize(); };
+      };
+      grip.onmousedown = (e) => e.preventDefault(); // the text box keeps the cursor
+      grip.ondblclick = normalSize;
+    }
+    corner.onkeydown = (e) => {
+      const step = { ArrowLeft: [24, 0], ArrowRight: [-24, 0], ArrowUp: [0, 24], ArrowDown: [0, -24] }[e.key];
+      if (!step) return;
+      e.preventDefault();
+      resize(panel.offsetWidth + step[0], panel.offsetHeight + step[1]);
+      keepSize();
+    };
+    corner.onclick = (e) => { if (!e.detail) normalSize(); }; // Enter or Space, as a double-click does
+
     function toggle(open, focus = true) {
       panel.classList.toggle("opening", open && focus);
       panel.hidden = !open;
       // Full screen on a phone: tell screen readers that the page behind is out of reach.
-      if (matchMedia("(max-width:520px)").matches) panel.setAttribute("aria-modal", "true"); else panel.removeAttribute("aria-modal");
+      modal();
       opener.hidden = open;
       opener.setAttribute("aria-expanded", String(open));
       session.set("support-agent-open", open ? "1" : "");
@@ -350,10 +433,10 @@
     opener.onclick = () => toggle(true);
     close.onclick = () => toggle(false);
     panel.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") { e.stopPropagation(); toggle(false); }
+      if (e.key === "Escape") { e.stopPropagation(); if (isFull() && !small()) setFull(false); else toggle(false); }
       // On a small screen the chat covers the page, so Tab must not wander to links hidden underneath it.
-      if (e.key === "Tab" && matchMedia("(max-width:520px)").matches) {
-        const items = [...panel.querySelectorAll("button,a[href],textarea,[tabindex='0']")];
+      if (e.key === "Tab" && covers()) {
+        const items = [...panel.querySelectorAll("button,a[href],textarea,[tabindex='0']")].filter((n) => n.getClientRects().length);
         const at = root.activeElement;
         if (e.shiftKey && at === items[0]) { e.preventDefault(); items.at(-1).focus(); }
         else if (!e.shiftKey && at === items.at(-1)) { e.preventDefault(); items[0].focus(); }
@@ -402,6 +485,8 @@
     if (view) { view.addEventListener("resize", fit); view.addEventListener("scroll", fit); fit(); }
 
     redraw();
+    try { const [w, h] = JSON.parse(local.get(SIZE)); if (w > 0 && h > 0) resize(w, h); } catch {}
+    setFull(!!session.get("support-agent-full"), false);
     input.value = session.get(`support-agent-draft${query}`) || "";
     typed();
     if ("open" in script.dataset || (session.get("support-agent-open") && innerWidth > 520)) {
