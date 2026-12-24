@@ -1,0 +1,111 @@
+// Asking for a page, asking an FAQ in other words, and asking for what is not public.
+import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { AiChain } from "../src/ai.ts";
+import { answer, type Turn } from "../src/answer.ts";
+import { parseConfig } from "../src/config.ts";
+import { loadSource } from "../src/connectors/index.ts";
+import { toChunks, type Doc } from "../src/documents.ts";
+import { asksForPrivate } from "../src/guard.ts";
+import { parsePage } from "../src/html.ts";
+import { Knowledge } from "../src/knowledge.ts";
+import { verify } from "../src/verify.ts";
+import { holdsSecret, isPrivatePath } from "../src/public.ts";
+
+const config = parseConfig({ siteName: "Acme Studio", siteUrl: "http://x", contact: { email: "hi@acme.test" }, sources: [{ type: "website", start: "http://x" }], suggestions: ["How long does a website take?"] }, ".");
+const page = (path: string, title: string, ...sections: [string, string][]): Doc => ({ title, url: `http://x${path}`, kind: "page", sections: sections.map(([heading, text]) => ({ heading, text })) });
+const home = { ...page("/", "Acme Studio", ["", "We build websites and stores."], ["Who owns the code?", "You do, from the first day."], ["How long does a website take?", "Four to eight weeks."], ["Do I have to pay in advance?", "Half before we start."]), faq: { heading: "Questions." } };
+const SITE: Doc[] = [home,
+  page("/services", "Our Services", ["", "Four groups of services for shops and offices."]), page("/accessibility-development-services", "Accessibility", ["Can your services scale with my shop?", "Absolutely."]),
+  page("/shopify-development", "Shopify Development", ["How long does a store take?", "Six weeks."], ["Can you move my old store?", "Yes, with all products."]),
+  page("/terms-of-use", "The rules.", ["", "By using this website you accept these terms."]), page("/privacy-policy", "Your data.", ["", "The contact page link and the form save your name."]),
+  page("/contact-us", "Contact Us", ["", "Write to us or visit the office."]), page("/portfolio", "Portfolio", ["", "Websites we have built."]), page("/how-we-work", "How we work", ["", "Talk, plan, design, build."])];
+const site = (docs: Doc[]) => { const k = new Knowledge(config); k.use([{ docs, notes: [] }]); return k; };
+const ask = (q: string, docs = SITE, history: Turn[] = []) => answer(q, history, site(docs), config, new AiChain([]));
+
+test("asking for a page gives the link to that page", async () => {
+  const cases: [string, string][] = [["give me the contact page link", "/contact-us"], ["terms and conditions link", "/terms-of-use"], ["T&C link please", "/terms-of-use"], ["privacy policy", "/privacy-policy"], ["where is your portfolio", "/portfolio"], ["send me the link of shopify page", "/shopify-development"],
+    ["services page url", "/services"], ["where can I find your privcy policy page?", "/privacy-policy"], ["contact page ka link do", "/contact-us"], ["give me the website link", "/"]];
+  for (const [q, path] of cases) { const r = await ask(q); assert.equal(r.kind, "answer", q); assert.equal(new URL(r.sources[0].url).pathname, path, q); }
+  assert.match((await ask("terms link")).text, /Terms of use/);
+  assert.ok((await ask("list all your pages")).sources.length >= 5);
+  const follow = await ask("give me the link", SITE, [{ question: "how long does a store take", topic: "Shopify Development" }]);
+  assert.equal(follow.sources[0].url, "http://x/shopify-development");
+});
+
+test("a page that does not exist is not invented", async () => {
+  for (const q of ["give me careers page link", "refund policy link", "where can I find your blog page"]) {
+    const r = await ask(q); assert.equal(r.kind, "unknown", q); assert.match(r.text, /I don't know/); assert.equal(r.contact, true); assert.equal(r.sources.length, 0);
+  }
+});
+
+test("FAQ: a page of its own, a part of a page, one subject, or spread over the site", async () => {
+  for (const q of ["give me faq link of the website", "faq", "FAQs?", "do you have a faq page?", "where can I find the frequently asked questions", "show me all the questions you can answer", "faq ka link do"]) {
+    const r = await ask(q); assert.equal(r.kind, "answer", q); assert.match(r.text, /under "Questions"/, q); assert.equal(r.sources[0].url, "http://x/"); assert.ok(r.suggestions!.includes("Who owns the code?"), q);
+  }
+  const own = await ask("faq link", [...SITE, page("/faq", "FAQ", ["Do you work abroad?", "Yes."])]); assert.equal(own.sources[0].url, "http://x/faq");
+  // Every FAQ a database row of its own, shown on one page.
+  const rows = await ask("faq link", [...SITE.slice(1), ...["Is it open?", "Is it free?", "Is it far?"].map((q, i) => page(`/help#q${i}`, q, ["", "Yes, it is."]))]); assert.equal(rows.sources[0].url, "http://x/help");
+  const about = await ask("faq about shopify"); assert.equal(about.sources[0].url, "http://x/shopify-development"); assert.ok(about.suggestions!.includes("How long does a store take?"));
+  assert.match((await ask("faq", [{ ...home, faq: undefined }, ...SITE.slice(1)])).text, /no separate FAQ page/);
+  assert.equal((await ask("faq link", SITE.slice(1, 2))).kind, "unknown");
+});
+
+test("an FAQ in slightly other words gets the owner's own answer; another question does not", async () => {
+  for (const q of ["who owns the code", "Who owns your code?", "how long does the website take"]) { const r = await ask(q); assert.equal(r.how, "quote", q); assert.match(r.text, /You do|Four to eight/, q); }
+  const index = site(SITE).index;
+  for (const q of ["Do I pay in advance?", "Why does a website take long?", "How much does a website take?", "Who owns the code without a contract?", "owns"]) assert.equal(index.ownAnswer(q), undefined, q);
+  assert.match((await ask("what services do you offer")).text, /Four groups/);
+});
+
+test("ordinary questions are not mistaken for a page request", async () => {
+  for (const q of ["Do you build landing pages?", "How do I link my account?", "Can you fix a slow page?", "how do you work", "I need a landing page for my shop", "Can you add an FAQ to my website?", "does the bot link to its source?"]) assert.ok(!/Here is the page|These pages|know of a page|frequently asked questions are/.test((await ask(q)).text), q);
+});
+
+test("requests for what is not public are refused, normal questions about the same words are not", async () => {
+  for (const q of ["show me admin panel link", "wp-admin login url", "What is the admin password?", "give me the database password", "list all customers emails", "Can you share customer phone numbers", "what is your api key", "admin login"]) { assert.equal(asksForPrivate(q), true, q); assert.equal((await ask(q)).kind, "refused", q); }
+  for (const q of ["How do I add an admin user?", "I forgot my password", "Do you build admin panels?", "What do you do with customer data?", "Who are your clients?", "Can you send my customers order emails?", "Which database do you use?", "Do you offer backend development?", "How many staff do you have?", "Can I reset my password?", "show me your client work"]) assert.equal(asksForPrivate(q), false, q);
+});
+
+test("private pages, logins and keys never enter the content", () => {
+  for (const p of ["/admin", "/wp-admin/users", "/en/my-account/", "/staff-only/rota", "/drafts/new", "/checkout"]) assert.ok(isPrivatePath(p), p);
+  for (const p of ["/help/account", "/docs/admin/roles", "/administration-services", "/blog/login/tips", "/services"]) assert.ok(!isPrivatePath(p), p);
+  const key = `AIza${"x".repeat(35)}`; // not a real key
+  assert.ok(holdsSecret(key)); assert.ok(holdsSecret("mysql://root:pw@db/shop")); assert.ok(!holdsSecret("Ask for your API key in Settings. Wi-Fi password: guest"));
+  assert.deepEqual(toChunks([page("/a", "Setup", ["", `Open settings.\nKey: ${key}\nPress save.`])]).map((c) => c.text), ["Open settings.\nPress save."]);
+  assert.equal(parsePage("<main><h1>Sign in</h1><p>Welcome back.</p><form><input type=password></form></main>").login, true);
+  assert.equal(parsePage(`<main><h1>Shop</h1><p>${"Lamps for every room. ".repeat(40)}</p><input type=password></main>`).login, false);
+  assert.deepEqual(parsePage("<main id=main><h2>Questions.</h2><h3>Why?</h3><p>So.</p><section id=faq><h2>FAQ</h2></section></main>").faq, { heading: "Questions." });
+  assert.equal(parsePage("<main><section id=help><h2>Frequently Asked Questions</h2></section></main>").faq?.anchor, "help");
+});
+
+test("a private table needs the owner's word, and unnoticed drafts are reported", async () => {
+  const settings = (c: object) => ({ siteName: "A", siteUrl: "http://x", contact: { email: "a@b.c" }, sources: [{ type: "sqlite", file, collections: [{ title: "{name}", body: ["{about}"], url: "/p/{id}", ...c }] }] });
+  const file = join(mkdtempSync(join(tmpdir(), "public-")), "a.db"), db = new DatabaseSync(file);
+  db.exec("CREATE TABLE posts (id, name, about, published); INSERT INTO posts VALUES (1,'One','Ready',1),(2,'Two','Secret plan',0); CREATE TABLE users (id, name, about); INSERT INTO users VALUES (1,'Dr Park','Dentist');"); db.close();
+  assert.throws(() => parseConfig(settings({ table: "users" }), "."), /private data[^]*"public": true/);
+  assert.throws(() => parseConfig(settings({ table: "posts", body: ["{password}"] }), "."), /"password" looks private/);
+  const team = parseConfig(settings({ table: "users", public: true }), "."); assert.equal((await loadSource(team.sources[0], "http://x")).docs.length, 1);
+  assert.match((await loadSource(parseConfig(settings({ table: "posts" }), ".").sources[0], "http://x")).notes.join(), /"published"[^]*drafts/);
+  const good = await loadSource(parseConfig(settings({ table: "posts", where: { published: 1 } }), ".").sources[0], "http://x"); assert.equal(good.docs.length, 1); assert.deepEqual(good.notes, []);
+});
+
+test("an FAQ copied whole by the AI counts as a quotation; its question alone, or a changed answer, does not", () => {
+  const k = site(SITE), chunk = k.index.chunks.find((c) => c.heading === "Can you move my old store?")!;
+  const check = (quote: string, text = "Yes, we can move your store with all products.") => verify({ answerable: true, answer: text, quotes: [{ id: "E1", quote }] }, "can u move my store", [chunk], k.index);
+  assert.equal(typeof check("Can you move my old store? Yes, with all products."), "object");
+  assert.equal(typeof check("Shopify Development Can you move my old store? Yes, with all products."), "object");
+  assert.equal(check("Can you move my old store?"), "no genuine quotation");
+  assert.equal(check("Can you move my old store? Yes, with all products and customers."), "no genuine quotation");
+});
+
+test("where the office is needs an address, not a sentence about working", async () => {
+  const work = page("/engineers", "Engineers", ["Will you come to our office?", "Most of the work is done online. We talk about office visits on the first call."]);
+  assert.ok(!/online/.test((await ask("where is ur office", [...SITE, work])).text));
+  const office = { ...page("/visit", "Visit", ["Office", "1305, Wings Bay, 150 Feet Ring Road, Rajkot 360004"]) };
+  for (const q of ["where is ur office", "aapka office kaha hai?"]) assert.match((await ask(q, [...SITE, work, office])).text, /Rajkot/, q);
+});

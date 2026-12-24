@@ -2,11 +2,11 @@
 import type { Source } from "../config.ts";
 import type { Doc } from "../documents.ts";
 import { parsePage } from "../html.ts";
+import { isPrivatePath } from "../public.ts";
 import { get, USER_AGENT } from "./http.ts";
 import type { Loaded } from "./index.ts";
 
 const NOT_PAGES = /\.(jpe?g|png|gif|webp|avif|svg|ico|css|js|mjs|json|xml|pdf|zip|mp4|webm|mp3|woff2?|docx?|xlsx?)$/i;
-const PRIVATE = /\/(cart|checkout|account|login|logout|admin|wp-admin|wp-login\.php)(\/|$)/i;
 const PARALLEL = 4;
 const SHOWS_PRICE = /[₹$€£]\s?\d|\d\s?(€|£|kr\b|zł)|\b(rs\.?|inr|usd|eur|gbp|aud|cad)\s?\d/i;
 
@@ -25,7 +25,7 @@ export async function loadWebsite(source: Extract<Source, { type: "website" }>, 
     const u = new URL(href, base);
     u.hash = "";
     for (const k of [...u.searchParams.keys()]) if (/^(utm_|fbclid|gclid|ref$)/.test(k)) u.searchParams.delete(k);
-    if (u.origin !== start.origin || NOT_PAGES.test(u.pathname) || PRIVATE.test(u.pathname)) return;
+    if (u.origin !== start.origin || NOT_PAGES.test(u.pathname) || isPrivatePath(u.pathname)) return;
     if (exclude.some((e) => u.pathname.toLowerCase().startsWith(e)) || !allowed(u.pathname + u.search)) return;
     const key = u.origin + u.pathname.replace(/\/$/, "") + u.search;
     if (seen.has(key)) return;
@@ -50,7 +50,8 @@ export async function loadWebsite(source: Extract<Source, { type: "website" }>, 
     if (!/html/i.test(res.type)) return;
     const page = parsePage(res.body);
     page.links.forEach((l) => add(l, res.url));
-    if (page.noindex) return;
+    // A redirect can end on a login page, whatever the first address was.
+    if (page.noindex || page.login || isPrivatePath(new URL(res.url).pathname)) return;
     const address = page.canonical && URL.canParse(page.canonical, res.url) && new URL(page.canonical, res.url).origin === start.origin ? new URL(page.canonical, res.url).href : res.url;
     if (done.has(address)) return;
     done.add(address);
@@ -58,7 +59,7 @@ export async function loadWebsite(source: Extract<Source, { type: "website" }>, 
     const sections = [...(single ? [{ heading: "", text: single.text }] : []), ...(page.description ? [{ heading: "", text: page.description }] : []), ...page.sections].filter((s) => s.text);
     if (page.sections.reduce((n, s) => n + s.text.length, 0) < 40) thin++;
     if (sections.length) docs.push({
-      title: single?.name ?? (page.title.split(/\s+[|–—]\s+/)[0] || new URL(address).pathname), url: address, kind: single ? (source.kind ?? "product") : "page", sections,
+      title: single?.name ?? (page.title.split(/\s+[|–—]\s+/)[0] || new URL(address).pathname), url: address, kind: single ? (source.kind ?? "product") : "page", sections, ...(page.faq && { faq: page.faq }),
       ...(single && { price: single.price, currency: single.currency }),
     });
   };

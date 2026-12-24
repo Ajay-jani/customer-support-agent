@@ -39,9 +39,11 @@ export function verify(raw: unknown, question: string, evidence: Chunk[], index:
   const quoted: string[] = [], nearby: string[] = [];
   for (const q of r.quotes as { id?: unknown; quote?: unknown }[]) {
     const chunk = evidence[Number(String(q?.id ?? "").replace(/^\[?E(\d+)\]?$/i, "$1")) - 1];
-    const words = plain(String(q?.quote ?? ""));
+    let words = plain(String(q?.quote ?? ""));
+    // Models often copy an FAQ whole, question and answer. The question proves nothing, so only the rest has to match.
+    for (const name of chunk ? [`${chunk.title} ${chunk.heading}`, chunk.heading, chunk.title].map(plain) : []) if (name && words.startsWith(`${name} `)) { words = words.slice(name.length + 1); break; }
     if (!chunk || !words || !` ${plain(chunk.text)} `.includes(` ${words} `)) continue;
-    if (words.split(" ").length < 3 && !/\d{2}|\b\p{Lu}{2,}/u.test(String(q.quote)) && words !== plain(chunk.text) && !chunk.text.split("\n").some((l) => plain(l) === words)) continue;
+    if (words.split(" ").length < 3 && !/\d{2}/.test(words) && !(/\b\p{Lu}{2,}/u.test(String(q.quote)) && words === plain(String(q.quote))) && words !== plain(chunk.text) && !chunk.text.split("\n").some((l) => plain(l) === words)) continue;
     used.add(chunk);
     // The quotation counts together with the rest of its sentence or table row, so half a sentence cannot hide a "not".
     for (const line of chunk.text.split("\n")) {

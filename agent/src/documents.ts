@@ -1,5 +1,6 @@
 // One shape for all content, whatever database or site it came from.
 import { htmlToSections, htmlToText, looksLikeHtml, type Section } from "./html.ts";
+import { holdsSecret, isPrivatePath } from "./public.ts";
 import { parsePrice, sentences } from "./text.ts";
 
 export interface Doc {
@@ -9,6 +10,8 @@ export interface Doc {
   sections: Section[];
   price?: number | null;
   currency?: string;
+  /** Where the page keeps its frequently asked questions, if it has such a part. */
+  faq?: { heading: string; anchor?: string };
 }
 export interface Chunk { id: number; doc: number; title: string; heading: string; url: string; text: string }
 
@@ -122,7 +125,7 @@ export function rowToDoc(row: Row, m: Mapping, siteUrl: string): Doc | null {
     else lines.push(value);
   }
   if (lines.length) sections.unshift({ heading: "", text: lines.join("\n") });
-  if (!title || !path || !sections.length || !URL.canParse(path, siteUrl)) return null;
+  if (!title || !path || !sections.length || !URL.canParse(path, siteUrl) || isPrivatePath(new URL(path, siteUrl).pathname)) return null;
   const doc: Doc = { title, url: new URL(path, siteUrl).href, kind: m.kind ?? "page", sections };
   if (m.price) { doc.price = parsePrice(getPath(row, m.price)); doc.currency = m.currency ?? ""; }
   return doc;
@@ -148,6 +151,7 @@ export function toChunks(docs: Doc[]): Chunk[] {
         chunks.push({ id: chunks.length, doc, title: d.title, heading: s.heading === d.title ? "" : s.heading, url, text });
       };
       for (const line of s.text.split("\n")) {
+        if (holdsSecret(line)) continue;
         for (const piece of line.length > MAX_CHUNK ? sentences(line) : [line]) {
           if (part.length + piece.length > MAX_CHUNK) push();
           part += (part ? (piece === line ? "\n" : " ") : "") + piece.slice(0, 4000);

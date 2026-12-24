@@ -1,11 +1,13 @@
 // Reads and checks the configuration file. Every mistake is reported in words the site owner can act on.
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import type { Mapping } from "./documents.ts";
+import { columnsOf, type Mapping } from "./documents.ts";
+import { looksPrivate } from "./public.ts";
 
 type Where = Record<string, string | number | boolean | null>;
-interface Table extends Mapping { table: string; where?: Where }
-interface MongoCollection extends Mapping { collection: string; where?: Where }
+/** `public: true`: the owner has checked that everyone may see this table, although its name suggests otherwise. */
+interface Table extends Mapping { table: string; where?: Where; public?: boolean }
+interface MongoCollection extends Mapping { collection: string; where?: Where; public?: boolean }
 
 export type Source =
   | { type: "postgres" | "mysql"; connection: string; collections: Table[] }
@@ -92,6 +94,9 @@ export function parseConfig(raw: any, baseDir: string, { secrets = true } = {}):
         const where = `${at}.collections[${j}]`;
         need(["mongodb", "vector"].includes(s.type) ? c.collection : c.table, `${where}: ${["mongodb", "vector"].includes(s.type) ? "collection" : "table"} is missing.`);
         mapping(c, where);
+        const readable = typeof c.title === "string" && typeof c.url === "string" && Array.isArray(c.body);
+        const why = readable && c.public !== true && looksPrivate(String(c.table ?? c.collection), columnsOf(c));
+        need(!why, `${where}: ${why}. The chat shows everything it reads to everyone. Leave it out, or add "public": true if visitors may really see it.`);
         for (const [k, v] of Object.entries(c.where ?? {})) need(v === null || typeof v !== "object", `${where}.where.${k}: use a plain value. For anything more complex, create a database view.`);
       });
     }

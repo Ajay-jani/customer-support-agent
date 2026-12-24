@@ -9,6 +9,7 @@ const STOPWORDS = new Set(
   hi hello hey thanks thank ok okay yes no not dont doesnt cant im ive id youre whats hows theres someone anyone something anything
   come comes came now sell sells offer offers provide bring out under over right
   long happen happens thing things way sort kind use using s t d ll ve re m u ur r pls plz
+  aapka aapki apka apki aap hai kaha kahan
   है हैं क्या का की के में से को और या पर मैं आप हम कब कैसे कहाँ कितना कितने कितनी मुझे`.split(/\s+/),
 );
 
@@ -133,6 +134,14 @@ export function parsePrice(value: unknown): number | null {
   // "1,200 - 1,500" has two numbers, so there is no single price. "4.900" is 4900 in Germany and 4.9 elsewhere: do not guess.
   if (found.length !== 1 || /^\d{1,3}\.\d{3}$/.test(found[0])) return null;
   return toNumber(found[0]);
+}
+
+// Small words that change what is asked: "how long" is not "how much", and "can I" is not "do I have to".
+const TELLING = new Set("who whom whose which what when where why how long much many more most no not dont doesnt cant without before after under over than about must should my from".split(" "));
+/** What a question asks, without its small words: the same for "Who owns the code?" and "who owns your code". "" if too short to be sure. */
+export function meaning(question: string): string {
+  const kept = rawWords(question.toLowerCase().replace(/\b(have|need|has) to\b/g, "must")).filter((w) => TELLING.has(w) || !STOPWORDS.has(w));
+  return kept.filter((w) => !TELLING.has(w)).length < 2 ? "" : kept.map((w) => (TELLING.has(w) ? w : stem(w))).join(" ");
 }
 
 export const sentences = (text: string): string[] =>

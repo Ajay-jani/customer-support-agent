@@ -74,7 +74,7 @@ MySQL 8 without TLS refuses password login. Use TLS, or for a database on the sa
 
 ## How an answer is made
 
-1. Tricks, greetings and "talk to a person" are handled by code. So are questions about the site itself ("how does this site work?", "what do you sell?"): code describes the site from its own content.
+1. Tricks, greetings and "talk to a person" are handled by code. So are questions about the site itself ("how does this site work?", "what do you sell?"): code describes the site from its own content. A request for a page ("give me the FAQ link") is looked up by the page's name and address, so a link is never invented, and one of the site's own questions gets the owner's own answer.
 2. Price comparisons are calculated by code over every product. If part of the site could not be read, or a condition is not understood (stock, sizes, another currency), it does not calculate.
 3. For everything else, code finds the closest passages by words and by meaning, so "cracked shade" also finds "damaged lamp". If there is a key, AI words the answer from them.
 4. Code checks the AI's reply: it must quote a passage word for word, every number must be in the sentence it quotes, any web address must be on the page, and it may not drop a "not" or claim something is "best" unless the page does. If it fails, a model from another maker is tried. Two different models must agree when an answer uses words the site never uses, when the visitor gives their own quantity, date or amount, and before the agent says the site has no answer. Sums such as 3 x ₹100 are recalculated by code.
@@ -110,6 +110,18 @@ Behind each first choice stand two to four free backups on separate allowances. 
 - **When everything is used up** the agent goes on by quoting the site. Nothing stops working.
 
 `npm run usage` shows today's calls per model, how many replies came from memory, and the questions your website doesn't answer yet.
+
+## Only public content
+
+The chat can only repeat what it has read, so private content is kept out before that:
+
+- **Websites:** admin, login, account, cart and preview pages are skipped, as are pages that ask for a password, pages marked `noindex`, and everything `robots.txt` closes.
+- **Databases:** only the tables and columns you name are read. A table such as `users` or `orders`, or a column such as `password`, is refused at start. If visitors may really see it, for example a team page kept in `users`, add `"public": true` to that table.
+- **Drafts:** if a table has a column such as `published` or `status` that your `where` does not use, `npm run check` and the log warn you.
+- **Keys:** a line holding an API key or a database login is dropped, even when it is on a public page.
+- **Questions** about the admin area, passwords or other people's details get a clear refusal and your contact.
+
+These rules go by names. A private table called `list_7` is not recognised, so give the agent a database user that can read only the public tables.
 
 ## Privacy
 

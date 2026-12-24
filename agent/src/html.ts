@@ -10,6 +10,10 @@ export interface Page {
   noindex: boolean;
   sections: Section[];
   links: string[];
+  /** The part of the page with frequently asked questions. */
+  faq?: { heading: string; anchor?: string };
+  /** A page whose main purpose is typing a password. */
+  login: boolean;
   products: { name: string; price: number | null; currency: string; text: string }[];
 }
 
@@ -18,12 +22,13 @@ const BLOCK = new Set("address article aside blockquote br dd div dl dt figcapti
 const MAX_DEPTH = 1000;
 class TooDeep extends Error {}
 const HEADING = /^(h[1-6]|summary|dt)$/;
+const FAQ_HEADING = /^(our |the )?(faqs?|frequently asked questions|common questions|popular questions|questions( (and|&) answers)?|q ?& ?a)[.:?]?$/i;
 
 export function parsePage(html: string): Page {
-  const page: Page = { title: "", description: "", noindex: false, sections: [], links: [], products: [] };
+  const page: Page = { title: "", description: "", noindex: false, sections: [], links: [], products: [], login: false };
   const hasMain = /<main[\s>]|role=["']main["']/i.test(html);
   let skip = 0, inMain = hasMain ? 0 : 1, inTitle = false, jsonLd: string | null = null;
-  let heading = "", headingAnchor: string | undefined, headingTag = "", anchor: string | undefined, body = "";
+  let heading = "", headingAnchor: string | undefined, headingTag = "", anchor: string | undefined, body = "", password = false;
   // One entry per open tag, so that a closing tag undoes exactly what its opening tag did.
   const stack: { name: string; skipped: boolean; main: boolean; heading: boolean }[] = [];
   const used = () => skip === 0 && inMain > 0;
@@ -52,6 +57,7 @@ export function parsePage(html: string): Page {
       if (name === "link" && attrs.rel === "canonical") page.canonical = attrs.href;
       if (name === "a" && attrs.href) page.links.push(attrs.href);
       if (!used()) return;
+      if (name === "input" && attrs.type?.toLowerCase() === "password") password = true;
       if (attrs.id) anchor = attrs.id;
       if (isHeading) {
         flush();
@@ -70,7 +76,12 @@ export function parsePage(html: string): Page {
       const open = stack.pop();
       if (name === "title") inTitle = false;
       if (name === "script" && jsonLd !== null) { readJsonLd(jsonLd, page); jsonLd = null; }
-      if (open?.heading) headingTag = "";
+      if (open?.heading) {
+        headingTag = "";
+        const title = tidy(heading).replace(/\n/g, " ");
+        // An id on the whole page says nothing about where this part is.
+        if (!page.faq && FAQ_HEADING.test(title)) page.faq = { heading: title, ...(headingAnchor && !/^(main|content|root|app)$/i.test(headingAnchor) && { anchor: headingAnchor }) };
+      }
       else if (used() && BLOCK.has(name)) append("\n");
       if (open?.skipped) skip--;
       if (open?.main) inMain--;
@@ -86,6 +97,8 @@ export function parsePage(html: string): Page {
   try { parser.write(html); parser.end(); } catch (e) { if (!(e instanceof TooDeep)) throw e; }
   flush();
   page.title = tidy(page.title);
+  // A shop with a small login box in a corner is still a public page.
+  page.login = password && page.sections.reduce((n, s) => n + s.text.length, 0) < 600;
   return page;
 }
 

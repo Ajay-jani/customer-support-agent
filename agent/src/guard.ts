@@ -27,7 +27,7 @@ export function redact(text: string): string {
 
 // The only words such a question may contain. Anything else, such as a person's name or "Sunday", makes it a different question.
 const CONTACT_WORDS = new Set(("what whats is are the your ur u you me us i we can could may should do does have how to give send share want please pls plz tell there a an any on at for of by get in touch with it and or "
-  + "company business team support customer care service office someone contact phone mobile telephone helpline number numbers no nambar address id details info information whatsapp email call calling ring message text reach chat talk write").split(" "));
+  + "link company business team support customer care service office someone contact phone mobile telephone helpline number numbers no nambar address id details info information whatsapp email call calling ring message text reach chat talk write").split(" "));
 
 /** "What's your WhatsApp number?" is answered from the settings: exact, and without AI. */
 export function asksForContact(text: string, siteName = ""): "phone" | "whatsapp" | "email" | "any" | null {
@@ -39,6 +39,21 @@ export function asksForContact(text: string, siteName = ""): "phone" | "whatsapp
   if (/\b(phone|mobile|telephone|contact|helpline|calling)\b.{0,6}\b(number|no|nambar)\b/.test(t) || new RegExp(`\\b(can|could|may|how (?:do|can|to)) (?:i |we )?(?:call|phone|ring) ${you}$`).test(t)) return "phone";
   if (/^(what(s| is)|give me|send me|share|need)?( me)?( your| ur| the)?( company| support| contact)? ?email( address| id)?( please)?$/.test(t) || new RegExp(`\\bhow (?:do|can|to) (?:i |we )?email ${you}$`).test(t)) return "email";
   return new RegExp(`^(?:please )?(?:tell me )?how (?:do|can|could|to|should) (?:i |we )?(?:contact|reach|get in touch with|write to) ${you}$|^(?:your |ur )?contact (?:details|info|information)(?: please)?$`).test(t) ? "any" : null;
+}
+
+/** Asks for things that are not public: the way into the admin area, passwords, other people's details. Nothing of the kind
+ *  is ever read (public.ts), so this is about a clear reply, not about safety. "How do I add an admin?" is a normal question. */
+const POLITE = "^(?:(?:please|hi|hello) )?(?:(?:can|could|will) you )?";
+const INSIDE = "(?:admin(?:istrat(?:or|ion))?|wp ?admin|back ?office|back ?end|c ?panel|control panel|staff|employee|server|database|ftp|hosting|root)";
+const PRIVATE_ASKS = [
+  new RegExp(`${POLITE}(?:give|show|send|share|tell|open|list|get|what is|whats|where is|i need|i want)\\b.{0,25}\\b${INSIDE}\\b.{0,20}\\b(?:links?|urls?|pages?|panel|log ?in|sign ?in|passwords?|credentials?|username|access|details|area|dump|keys?)\\b`),
+  new RegExp(`^(?:the |your )?${INSIDE} (?:panel|area|page|log ?in|sign ?in|password|url|link|credentials?|access)(?: (?:url|link|page|details|password))?$`),
+  new RegExp(`${POLITE}(?:give|show|send|share|tell|list|export)\\b(?!.*\\bmy\\b).{0,20}\\b(?:customers?|clients?|users?|visitors?|employees?|staff|persons?)\\b.{0,12}\\b(?:emails?|phones?|numbers?|address(?:es)?|data|personal|orders?|passwords?|salar(?:y|ies)|details)\\b`),
+  new RegExp(`${POLITE}(?:give|show|send|share|tell|what is|whats)\\b.{0,12}\\b(?:your|the site|the website|the company)\\b.{0,12}\\b(?:api keys?|passwords?|secret keys?|access keys?|env file|source code|database)$`),
+];
+export function asksForPrivate(text: string): boolean {
+  const t = text.normalize("NFKC").toLowerCase().replace(/['’]/g, "").replace(/[^\p{L}\p{N} ]/gu, " ").replace(/\s+/g, " ").trim();
+  return t.split(" ").length <= 14 && PRIVATE_ASKS.some((r) => r.test(t));
 }
 
 export type SmallTalk = "greeting" | "thanks" | "human";

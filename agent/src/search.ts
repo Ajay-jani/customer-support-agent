@@ -1,8 +1,9 @@
 // Finds the passages that could answer a question, and says how much of the question they cover.
 import type { Chunk } from "./documents.ts";
-import { buildSynonyms, plain, sentences, tokenize, withinDistance } from "./text.ts";
+import { buildSynonyms, meaning, plain, sentences, tokenize, withinDistance } from "./text.ts";
 
 export interface Hit { chunk: Chunk; score: number; /** 0-1: share of the question's meaningful words this passage contains. */ coverage: number }
+
 
 const K1 = 1.2, B = 0.6, TITLE_WEIGHT = 2;
 
@@ -16,6 +17,8 @@ export class SearchIndex {
   private expanded = new Map<string, [string, number][]>();
   /** The site's own questions, word for word, to their answers. */
   readonly questions = new Map<string, { text: string; chunk: Chunk }>();
+  /** The same questions without their small words. Null: two questions look alike this way, so neither is used. */
+  private asked = new Map<string, Chunk | null>();
   readonly chunks: Chunk[];
 
   constructor(chunks: Chunk[], extraSynonyms: string[][] = []) {
@@ -40,10 +43,23 @@ export class SearchIndex {
       add(body, 1);
       this.lengths[c.id] = body.length;
     }
+    for (const { text, chunk } of this.questions.values()) {
+      const m = meaning(text);
+      if (m) this.asked.set(m, this.asked.has(m) ? null : chunk);
+    }
     const titles = new Set(chunks.map((c) => c.title));
     this.titleTotal = titles.size;
     for (const t of titles) for (const w of new Set(tokenize(t))) this.titleCounts.set(w, (this.titleCounts.get(w) ?? 0) + 1);
     if (chunks.length) this.average = this.lengths.reduce((a, b) => a + b, 0) / chunks.length || 1;
+  }
+
+  /** The site's own answer, if the visitor asks one of its own questions, also when worded a little differently. */
+  ownAnswer(question: string): Chunk | undefined { return this.questions.get(plain(question))?.chunk ?? this.asked.get(meaning(question)) ?? undefined; }
+
+  /** An FAQ that asks the same, or a page named after the subject, goes before a passage that only mentions it. */
+  private aboutThis(words: string[], c: Chunk): number {
+    const matches = (name: string) => { const own = [...new Set(tokenize(name))]; return own.length > 0 && own.filter((w) => words.includes(w)).length / own.length >= 0.6; };
+    return (c.heading.trim().endsWith("?") && matches(c.heading)) || matches(c.title) ? 1.15 : 1;
   }
 
   has(word: string) { return this.postings.has(word); }
@@ -125,7 +141,7 @@ export class SearchIndex {
       .map(([id, s]) => ({ chunk: this.chunks[id], score: s.score * (0.4 + 0.6 * (s.covered / total)), coverage: s.covered / total }))
       .sort((a, b) => b.score - a.score || a.chunk.id - b.chunk.id)
       .slice(0, limit * 3)
-      .map((h) => ({ ...h, score: h.score * (0.3 + 0.7 * this.togetherness(words, h.chunk) ** 2) }))
+      .map((h) => ({ ...h, score: h.score * (0.3 + 0.7 * this.togetherness(words, h.chunk) ** 2) * this.aboutThis(words, h.chunk) }))
       .sort((a, b) => b.score - a.score || a.chunk.id - b.chunk.id)
       .slice(0, limit);
   }

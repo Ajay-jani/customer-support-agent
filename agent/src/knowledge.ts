@@ -7,6 +7,9 @@ import { toChunks, type Doc } from "./documents.ts";
 import { SearchIndex } from "./search.ts";
 import type { Vectors } from "./vectors.ts";
 
+/** Raise this when content is read differently, such as with a new rule for what is private: older copies are then read again. */
+const READER = 2;
+
 interface SourceState { name: string; loaded?: Loaded; loadedAt?: number; error?: string }
 
 export class Knowledge {
@@ -27,17 +30,18 @@ export class Knowledge {
     this.states = config.sources.map((s, i) => ({ name: `${i + 1}. ${s.type}` }));
     if (file) try {
       const saved = JSON.parse(readFileSync(file, "utf8"));
-      if (saved.sources === JSON.stringify(config.sources)) { this.states.forEach((s, i) => Object.assign(s, saved.states[i])); this.build(); }
+      if (saved.reader === READER && saved.sources === JSON.stringify(config.sources)) { this.states.forEach((s, i) => Object.assign(s, saved.states[i])); this.build(); }
     } catch { /* no copy yet, or not a usable one: the site is read as usual */ }
   }
 
   static save(file: string, config: Config, states: { loaded?: Loaded; loadedAt?: number }[]) {
-    writeFileSync(`${file}.new`, JSON.stringify({ sources: JSON.stringify(config.sources), states: states.map(({ loaded, loadedAt }) => ({ loaded, loadedAt })) }));
+    writeFileSync(`${file}.new`, JSON.stringify({ reader: READER, sources: JSON.stringify(config.sources), states: states.map(({ loaded, loadedAt }) => ({ loaded, loadedAt })) }));
     renameSync(`${file}.new`, file);
   }
 
   /** Whether every source was read in full. If not, nothing may be counted or called the cheapest. */
   get complete() { return this.states.every((s) => s.loaded && !s.loaded.incomplete); }
+  get siteUrl() { return this.config.siteUrl; }
   get ready() { return this.index.chunks.length > 0; }
 
   async refresh(log: (line: string) => void = () => {}): Promise<void> {

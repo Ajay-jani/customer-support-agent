@@ -2,6 +2,7 @@
 // The queries are built only from the configuration. Nothing a visitor or an AI writes ever reaches a database.
 import type { Source } from "../config.ts";
 import { columnsOf, type Row } from "../documents.ts";
+import { draftNote, unusedStatus } from "../public.ts";
 import { add, MAX_ROWS, mapRows, type Loaded } from "./index.ts";
 
 type SqlSource = Extract<Source, { type: "postgres" | "mysql" | "sqlite" }>;
@@ -23,9 +24,20 @@ export async function loadSql(source: SqlSource, siteUrl: string): Promise<Loade
       const columns = [...new Set(columnsOf(c).map((name) => name.split(".")[0]))];
       const sql = `SELECT ${columns.map(quote).join(", ")} FROM ${quote(c.table)}${conditions.length ? ` WHERE ${conditions.join(" AND ")}` : ""} LIMIT ${MAX_ROWS + 1}`;
       add(out, mapRows(await run(sql, params), c, siteUrl, `${source.type} ${c.table}`));
+      const status = unusedStatus(await columnNames(source.type, c.table, run), c.where);
+      if (status) out.notes.push(draftNote(`${source.type} ${c.table}`, status));
     }
   });
   return out;
+}
+
+/** Names only, from the database's own catalogue, to warn about drafts. */
+async function columnNames(type: SqlSource["type"], table: string, run: Run): Promise<string[]> {
+  const [name, schema] = table.split(".").reverse();
+  if (type === "sqlite") return (await run("SELECT name AS col FROM pragma_table_info(?)", [name])).map((r) => String(r.col));
+  const mark = (n: number) => (type === "postgres" ? `$${n}` : "?");
+  const here = schema ? `table_schema = ${mark(2)}` : type === "postgres" ? "table_schema = ANY (current_schemas(false))" : "table_schema = DATABASE()";
+  return (await run(`SELECT column_name AS col FROM information_schema.columns WHERE table_name = ${mark(1)} AND ${here}`, schema ? [name, schema] : [name])).map((r) => String(r.col));
 }
 
 export function quoteName(name: string, q: string): string {
