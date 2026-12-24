@@ -15,6 +15,8 @@ import { ENGLISH, passage, SUPERLATIVE, verify, type Verified } from "./verify.t
 
 export interface Reply {
   kind: "answer" | "unknown" | "refused" | "chat" | "limit" | "unavailable";
+  /** The AI could not be asked. That says nothing about the website, so it is kept out of the list of missing answers. */
+  busy?: boolean;
   text: string;
   sources: { title: string; url: string }[];
   /** How the answer was made, shown to the visitor: worded by AI, quoted from a page, or calculated. */
@@ -24,7 +26,7 @@ export interface Reply {
   suggestions?: string[];
   model?: string;
 }
-export interface Turn { question: string; /** The one page the reply was about, if there was one. */ topic?: string }
+export interface Turn { question: string; /** Where the last reply came from. */ from?: { title: string; url: string }; /** The one page the reply was about, if there was one. */ topic?: string }
 
 /** Below this share of the question's words, a quotation is more likely to mislead than help. */
 const CONFIDENT = 0.62;
@@ -84,7 +86,7 @@ export async function answer(message: string, history: Turn[], knowledge: Knowle
 
   if (asksForPrivate(question)) return plainReply("refused", `I only share what is public on the ${config.siteName} website, so I can't help with admin areas, passwords or other people's details. If you need help with your own account, please contact us:`, true);
 
-  const page = findPage(question, knowledge, config.siteName, history.at(-1)?.topic);
+  const page = findPage(question, knowledge, config.siteName, history.at(-1)?.from);
   if (page?.found === "main") return { kind: "answer", text: "Here are the main pages of the website:", sources: page.pages, contact: false };
   if (page?.found === "pages") return { kind: "answer", text: page.pages.length > 1 ? "These pages match:" : `Here is the page: ${page.pages[0].title}`, sources: page.pages, contact: false };
   if (page?.found === "faq") {
@@ -117,7 +119,7 @@ async function find(question: string, last: Turn | undefined, knowledge: Knowled
   const unknown = () => noAnswer([...near, ...hits].map((h) => h.chunk));
   hits = combine(hits, near);
 
-  const strong = quotable.find((h) => h.coverage >= CONFIDENT && answersIt(question, h.chunk, index, previous));
+  const strong = quotable.find((h) => h.coverage >= CONFIDENT && answersIt(question, h.chunk, index, previous) && isSubject(question, h.chunk, index, previous));
   const quote = confidence >= CONFIDENT ? strong : undefined;
 
   if (ai.enabled) {
@@ -154,7 +156,7 @@ async function find(question: string, last: Turn | undefined, knowledge: Knowled
       // The models disagree and nobody could settle it: do not guess.
       if (!reply && cannot) return unknown();
       // Nobody even replied. That is our trouble, not the site's, and the visitor should know the difference.
-      if (!reply && !refused && !quote) return { ...unknown(), text: "I don't know yet: I'm getting a lot of questions right now and couldn't look this up properly. Please ask again in a minute, contact a person, or try one of these:" };
+      if (!reply && !refused && !quote) return { ...unknown(), busy: true, text: "I don't know yet: I'm getting a lot of questions right now and couldn't look this up properly. Please ask again in a minute, contact a person, or try one of these:" };
       // The question is about the site itself. If the wording is in any doubt, the description made by code is not.
       if (reply && reply.result.used.every((c) => c.id === -1)) return { kind: "answer", ...(reply.result.doubt || ENGLISH.test(question) ? overview(knowledge, config) : { text: reply.result.answer, sources: links(reply.result.used), how: "ai" as const }), contact: false, model: reply.model };
       if (reply) return { kind: "answer", text: reply.result.answer, sources: links(reply.result.used), how: "ai", contact: false, model: reply.model };
@@ -164,7 +166,7 @@ async function find(question: string, last: Turn | undefined, knowledge: Knowled
   // No AI, or no AI answer survived the checks: quote the site itself, but only when the match is strong.
   if (!quote) {
     const page = near[0] && links([near[0].chunk]);
-    return page && !ai.available ? { ...unknown(), text: `I don't know for sure, and I don't want to guess. This page is the closest I found, or a person can help you:`, sources: page } : unknown();
+    return page && !ai.available ? { ...unknown(), ...(ai.enabled && { busy: true }), text: `I don't know for sure, and I don't want to guess. This page is the closest I found, or a person can help you:`, sources: page } : unknown();
   }
   return { kind: "answer", text: excerpt(quote.chunk, `${question} ${previous ?? ""}`, index), sources: links([quote.chunk]), how: "quote", contact: false };
 }
@@ -208,6 +210,14 @@ function merge(a: Hit[], b: Hit[]): Hit[] {
   return out;
 }
 
+/** With one meaningful word every passage that happens to use it would match. A word the site rarely uses ("wifi") is specific
+ *  enough. A common one, or a person asked for ("who is the owner?"), has to be what the passage is about: in its heading or title. */
+function isSubject(question: string, chunk: Chunk, index: SearchIndex, previous = ""): boolean {
+  const words = [...new Set(tokenize(question))];
+  if (words.length !== 1 || previous || (!/^\s*who\b/i.test(question) && index.uses(words[0]) <= 3)) return true;
+  return index.coverage(words, `${chunk.title} ${chunk.heading}`) > 0;
+}
+
 /** Is this passage an answer, or only about the same thing? The title usually says what the passage is about; whatever
  *  else was asked ("how heavy is the ...") has to appear in the passage itself. */
 function answersIt(question: string, chunk: Chunk, index: SearchIndex, previous = ""): boolean {
@@ -225,7 +235,7 @@ function answersIt(question: string, chunk: Chunk, index: SearchIndex, previous 
   const has = (pattern: string) => new RegExp(pattern, "i").test(chunk.text);
   if (/\bhow (long|soon|quickly|fast)\b/i.test(question)) return has(`${number}[^.\\n]{0,20}\\b(minute|hour|day|week|month|year|cm|m|metre)s?\\b`);
   // "Where is your office?" needs a place, not a sentence about working from one.
-  if (/\b(where|kaha|kahan)\b.*\b(office|shop|store|showroom|studio|clinic|branch|located|address)\b|\b(office|shop|store|showroom|clinic|address) (kaha|kahan)\b/i.test(question) && !/\bwhere (can|do) i\b/i.test(question)) return has("\\d{5,6}\\b|\\b(road|rd|street|avenue|lane|floor|building|near|plaza|square|highway|address)\\b");
+  if (/\b(where|kaha|kahan)\b.*\b(office|shop|store|showroom|studio|clinic|branch|located|based|address)\b|\b(office|shop|store|showroom|clinic|address) (kaha|kahan)\b/i.test(question) && !/\bwhere (can|do) i\b/i.test(question)) return has("\\d{5,6}\\b|\\b(road|rd|street|avenue|lane|floor|building|near|plaza|square|highway|address)\\b");
   if (/\bwhat time\b/i.test(question)) return has("\\d ?([ap]\\.?m|h)\\b|\\d:\\d\\d|\\b(noon|midnight|24 hours)\\b");
   const counted = question.match(/\bhow many (\p{L}+)/iu)?.[1];
   // "Eleven rooms" answers "how many rooms"; a number elsewhere in the passage does not.

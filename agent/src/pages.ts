@@ -4,7 +4,7 @@ import type { Knowledge } from "./knowledge.ts";
 import { rawWords, stem, withinDistance } from "./text.ts";
 
 type Link = { title: string; url: string };
-interface SitePage extends Link { /** Title and address as words. */ names: string[]; questions: string[]; faq?: { heading: string; anchor?: string } }
+interface SitePage extends Link { /** Title and address as words. */ names: string[]; questions: string[]; /** Nothing but questions: the FAQ page, whatever it is called. */ onlyQuestions: boolean; faq?: { heading: string; anchor?: string } }
 export type PageReply =
   | { found: "pages"; pages: Link[] }
   | { found: "faq"; how: "page" | "section" | "spread" | "topic"; pages: Link[]; heading?: string; questions: string[] }
@@ -14,7 +14,7 @@ export type PageReply =
 /** Words of the request itself. What is left names the page. */
 const FILLER = new Set(("a an the and or of for to in on at from with me us i we you u your ur our this that is are it s be can could would will like please pls plz kindly just hi hello hey thanks "
   + "give send share show open get take go see view find need want provide tell have has do does there any where what whats which direct exact full official proper correct all list main home homepage "
-  + "link links url urls page pages webpage web website site websites address section online company here about related regarding ka ki ke ko do dedo de bhejo chahiye kaha kahan hai mujhe").split(" "));
+  + "link links url urls page pages webpage web website site websites address section online company here about related regarding ka ki ke ko do dedo de bhejo chahiye kaha kahan hai mujhe दो का की के मुझे पेज").split(" "));
 
 /** Pages nearly every site has, under many names. `nav`: the visitor wants the page itself, also without the word "link". */
 const KINDS: { key: string[]; also: string[]; nav: boolean }[] = [
@@ -41,6 +41,14 @@ function readable(url: string): string {
 
 /** One entry per address. A database often keeps every FAQ as its own row, shown together on one page ("/help#returns"). */
 function sitePages(knowledge: Knowledge): SitePage[] {
+  let pages = remembered.get(knowledge.index);
+  if (!pages) remembered.set(knowledge.index, (pages = readPages(knowledge)));
+  return pages;
+}
+/** Worked out once for every version of the content: a large site has thousands of pages. */
+const remembered = new WeakMap<object, SitePage[]>();
+
+function readPages(knowledge: Knowledge): SitePage[] {
   const groups = new Map<string, typeof knowledge.docs>();
   for (const d of knowledge.docs) {
     const url = d.url.split("#")[0], list = groups.get(url);
@@ -48,12 +56,10 @@ function sitePages(knowledge: Knowledge): SitePage[] {
   }
   // Only questions the agent can answer word for word are offered.
   const known = new Set([...knowledge.index.questions.values()].map((q) => q.text));
-  return [...groups].map(([url, docs]) => {
+  return [...groups].filter(([url]) => URL.canParse(url)).map(([url, docs]) => {
     const title = docs.length === 1 && !docs[0].title.endsWith("?") ? docs[0].title : readable(url) || docs[0].title;
-    return {
-      url, title, names: rawWords(`${title} ${readable(url)}`), faq: docs.find((d) => d.faq)?.faq,
-      questions: [...new Set(docs.flatMap((d) => [d.title, ...d.sections.map((s) => s.heading)]).filter((q) => q.endsWith("?") && known.has(q)))],
-    };
+    const questions = [...new Set(docs.flatMap((d) => [d.title, ...d.sections.map((s) => s.heading)]).filter((q) => q.endsWith("?") && known.has(q)))];
+    return { url, title, names: rawWords(`${title} ${readable(url)}`), faq: docs.find((d) => d.faq)?.faq, questions, onlyQuestions: questions.length >= 3 && docs.every((d) => d.title.endsWith("?")) };
   });
 }
 
@@ -65,14 +71,27 @@ const mostQuestions = (pages: SitePage[]) => [...pages].sort((a, b) => b.questio
 /** A page titled "The rules." is shown as "Terms of use" when that is what was asked for. */
 const link = (p: SitePage, asked: string[]): Link => ({ url: p.url, title: asked.some((w) => rawWords(p.title).some((n) => same(w, n))) ? p.title : readable(p.url) || p.title });
 
-/** Null when the visitor does not ask for a page: then the question is answered as usual. `recent`: title of the page the last reply was about. */
-export function findPage(question: string, knowledge: Knowledge, siteName: string, recent?: string): PageReply | null {
-  const words = rawWords(question.replace(/\bt\s*&\s*c('?s)?\b/gi, "tnc").replace(/\bq\s*&\s*a\b/gi, "qna").replace(/\b(frequently asked|common) questions?\b/gi, "faq"));
+/** Null when the visitor does not ask for a page: then the question is answered as usual. `recent`: the page of the last reply. */
+export function findPage(question: string, knowledge: Knowledge, siteName: string, recent?: Link): PageReply | null {
+  const one = findOne(question, knowledge, siteName, recent);
+  if (one && one.found !== "none") return one;
+  // "The FAQ link and the contact link": only when every part is a page.
+  const parts = question.split(/\s+(?:and|aur|&)\s+|,\s*/i).filter((p) => p.trim());
+  if (parts.length < 2 || parts.length > 4 || !/\b(links?|urls?|pages?)\b/i.test(question)) return one;
+  const found = parts.map((p) => findOne(p, knowledge, siteName) ?? findOne(`${p} link`, knowledge, siteName));
+  return found.every((f) => f && f.found !== "none") ? { found: "pages", pages: found.flatMap((f) => (f as { pages: Link[] }).pages.slice(0, 1)) } : one;
+}
+
+function findOne(question: string, knowledge: Knowledge, siteName: string, recent?: Link): PageReply | null {
+  const words = rawWords(question.replace(/\bt\s*&\s*c('?s)?\b/gi, "tnc").replace(/\bq\s*&\s*a\b/gi, "qna").replace(/\b(frequently asked|common) questions?\b/gi, "faq")
+    .replace(/लिंक/g, "link").replace(/\b(see|view|show me|examples of) (?:some )?(?:of )?(your|ur) (?:previous |past |recent |old )?work\b/gi, "$1 $2 portfolio"));
   if (!words.length || words.length > 14) return null;
   const text = words.join(" "), own = rawWords(siteName);
-  const saysLink = /\b(links?|urls?|web address)\b/.test(text), saysPage = /\b(web)?pages?\b/.test(text), direct = saysLink || saysPage;
+  const saysLink = /\b(links?|urls?|web address)\b/.test(text), saysPage = /\b(web)?pages?\b/.test(text), direct = (saysLink || saysPage)
+    // Services and subjects, not a wish to open a page.
+    && !/\blink (building|juice|in bio)\b|\b(single|landing|web) ?pages? \w+|\bpages? (speed|design|builder|limit|cost|load|rank)/.test(text);
   const verb = /^((hi|hello|hey|please|pls|plz|kindly) )*((can|could|will|would) (you|u) )?((please|pls|plz|kindly) )?(give|send|share|show|open|provide|get me|take me|go to|find|tell)\b/.test(text);
-  const where = /\bwhere (is|are|can|do)\b|\b(do|does) .{0,25}\bhave\b|\bis there\b|\b(need|want)\b.{0,12}\b(link|url)\b/.test(text);
+  const where = /\bwhere (is|are|can|do)\b|\b(do|does) .{0,25}\bhave\b|\b(is|are) there\b|\b(need|want)\b.{0,12}\b(link|url)\b/.test(text);
   // "How do I link my account?" and "Can you fix a slow page?" only happen to contain the word.
   const statement = !/^(how|why|when|who|can|could|does|did|do|is|are|will|should|i|we|my)\b/.test(text);
   if (!verb && !where && !statement) return null;
@@ -80,8 +99,8 @@ export function findPage(question: string, knowledge: Knowledge, siteName: strin
   const topic = words.filter((w) => !FILLER.has(w) && !own.includes(w));
   const pages = sitePages(knowledge);
   if (!topic.length) {
-    if (!direct) return null;
-    if (/\babout (us|you|ur|your|the company|page)\b/.test(text)) {
+    if (!direct && !/^about$|^home ?page$/.test(text)) return null;
+    if (/\babout (us|you|ur|your|the company|page)\b|^about$/.test(text)) {
       const about = closest(pages.filter((p) => p.names.includes("about")))[0];
       return about ? { found: "pages", pages: [link(about, ["about"])] } : { found: "none", asked: "about us" };
     }
@@ -91,9 +110,8 @@ export function findPage(question: string, knowledge: Knowledge, siteName: strin
       return { found: "main", pages: [...new Map([...main, ...first].map((p) => [p.url, p])).values()].slice(0, 6) };
     }
     // "Give me the link", right after an answer, means the page of that answer.
-    const last = recent && !/\b(website|site|home|homepage)\b/.test(text) ? pages.find((p) => p.title === recent) ?? knowledge.docs.find((d) => d.title === recent) : undefined;
-    if (last) return { found: "pages", pages: [{ title: last.title, url: last.url }] };
-    return saysLink ? { found: "pages", pages: [{ title: `${siteName} home page`, url: knowledge.siteUrl }] } : null;
+    if (recent && saysLink && !/\b(website|site|home|homepage)\b/.test(text)) return { found: "pages", pages: [recent] };
+    return saysLink || /\bhome ?page\b/.test(text) ? { found: "pages", pages: [{ title: `${siteName} home page`, url: knowledge.siteUrl }] } : null;
   }
   const questions = /^(questions?|answers?|help)$/;
   if (verb && topic.includes("questions") && topic.every((w) => questions.test(w))) return faq([], pages, knowledge);
@@ -108,7 +126,7 @@ export function findPage(question: string, knowledge: Knowledge, siteName: strin
   const matching = closest(pages.filter((p) => topic.every((w) => holds(p, w)))).slice(0, 3);
   if (matching.length) return { found: "pages", pages: matching.map((p) => link(p, topic)) };
   // Only when a link was clearly asked for. "Do you build landing pages?" is a question about the service.
-  const clear = saysLink || (verb && /\bpage$/.test(text)) || kind;
+  const clear = (saysLink && direct) || (verb && /\bpage$/.test(text)) || kind;
   return clear && topic.length <= 4 ? { found: "none", asked: topic.join(" ") } : null;
 }
 
@@ -127,8 +145,7 @@ function faq(rest: string[], pages: SitePage[], knowledge: Knowledge): PageReply
     return list.length ? { found: "faq", how: "topic", pages: list.slice(0, 3).map(({ title, url }) => ({ title, url })), questions: [...new Set([...all.filter(asking), ...all])].slice(0, 3) } : null;
   }
   const home = (p: SitePage) => (pathOf(p.url) === "/" ? 0 : 1);
-  const onlyQuestions = (p: SitePage) => p.questions.length >= 3 && knowledge.docs.every((d) => d.url.split("#")[0] !== p.url || d.title.endsWith("?"));
-  const page = closest(pages.filter((p) => FAQ_NAME.test(`${p.title} | ${readable(p.url)}`)))[0] ?? mostQuestions(pages.filter(onlyQuestions))[0];
+  const page = closest(pages.filter((p) => FAQ_NAME.test(`${p.title} | ${readable(p.url)}`)))[0] ?? mostQuestions(pages.filter((p) => p.onlyQuestions))[0];
   if (page) return { found: "faq", how: "page", pages: [asLink(page)], questions: page.questions.slice(0, 3) };
   const section = mostQuestions(pages.filter((p) => p.faq)).sort((a, b) => home(a) - home(b))[0];
   if (section) return { found: "faq", how: "section", pages: [asLink(section)], heading: short(section.faq!.heading), questions: section.questions.slice(0, 3) };

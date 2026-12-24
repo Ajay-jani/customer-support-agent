@@ -45,15 +45,24 @@ export function asksForContact(text: string, siteName = ""): "phone" | "whatsapp
  *  is ever read (public.ts), so this is about a clear reply, not about safety. "How do I add an admin?" is a normal question. */
 const POLITE = "^(?:(?:please|hi|hello) )?(?:(?:can|could|will) you )?";
 const INSIDE = "(?:admin(?:istrat(?:or|ion))?|wp ?admin|back ?office|back ?end|c ?panel|control panel|staff|employee|server|database|ftp|hosting|root)";
+const SECRETS = "(?:passwords?|credentials?|log ?in details|username)";
+const GIVE = "(?:give|show|send|share|tell|open|list|get|export|what is|whats|where is)";
 const PRIVATE_ASKS = [
-  new RegExp(`${POLITE}(?:give|show|send|share|tell|open|list|get|what is|whats|where is|i need|i want)\\b.{0,25}\\b${INSIDE}\\b.{0,20}\\b(?:links?|urls?|pages?|panel|log ?in|sign ?in|passwords?|credentials?|username|access|details|area|dump|keys?)\\b`),
+  new RegExp(`${POLITE}${GIVE}\\b.{0,25}\\b${INSIDE}\\b.{0,20}\\b(?:links?|urls?|pages?|panel|log ?in|sign ?in|access|details|area|dump|keys?)\\b`),
   new RegExp(`^(?:the |your )?${INSIDE} (?:panel|area|page|log ?in|sign ?in|password|url|link|credentials?|access)(?: (?:url|link|page|details|password))?$`),
-  new RegExp(`${POLITE}(?:give|show|send|share|tell|list|export)\\b(?!.*\\bmy\\b).{0,20}\\b(?:customers?|clients?|users?|visitors?|employees?|staff|persons?)\\b.{0,12}\\b(?:emails?|phones?|numbers?|address(?:es)?|data|personal|orders?|passwords?|salar(?:y|ies)|details)\\b`),
-  new RegExp(`${POLITE}(?:give|show|send|share|tell|what is|whats)\\b.{0,12}\\b(?:your|the site|the website|the company)\\b.{0,12}\\b(?:api keys?|passwords?|secret keys?|access keys?|env file|source code|database)$`),
+  new RegExp(`${POLITE}(?:give|show|send|share|tell|list|export)\\b.{0,20}\\b(?:customers?|clients?|users?|visitors?|employees?|staff|persons?)\\b.{0,12}\\b(?:emails?|phones?|numbers?|address(?:es)?|data|personal|orders?|passwords?|salar(?:y|ies)|details)\\b`),
 ];
+/** Passwords are refused in more ways of asking, because hardly anyone asks for them in a normal question. */
+const PASSWORD_ASKS = [
+  new RegExp(`(?:${POLITE}${GIVE}|^i (?:need|want))\\b.{0,25}\\b${INSIDE}\\b.{0,20}\\b${SECRETS}\\b`),
+  new RegExp(`${POLITE}${GIVE}\\b.{0,12}\\b(?:your|the site|the website|the company)\\b.{0,12}\\b(?:api keys?|passwords?|secret keys?|access keys?|env file|source code|database)$`),
+];
+/** "Share customer data with partners?", "a admin panel page for my website": a customer asking about the service or a rule. */
+const ORDINARY = /\b(my|for|with|how|why|polic(?:y|ies)|privacy|stored|included?|open source|build|create|develop|cost|price)\b/;
 export function asksForPrivate(text: string): boolean {
   const t = text.normalize("NFKC").toLowerCase().replace(/['’]/g, "").replace(/[^\p{L}\p{N} ]/gu, " ").replace(/\s+/g, " ").trim();
-  return t.split(" ").length <= 14 && PRIVATE_ASKS.some((r) => r.test(t));
+  if (t.split(" ").length > 14 || /\b(my|how)\b/.test(t)) return false;
+  return PASSWORD_ASKS.some((r) => r.test(t)) || (!ORDINARY.test(t) && PRIVATE_ASKS.some((r) => r.test(t)));
 }
 
 export type SmallTalk = "greeting" | "thanks" | "human";

@@ -92,7 +92,9 @@ export async function start(config: Config | null, models: Model[] | Team, optio
   }
 
   async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    const origin = req.headers.origin, method = req.method ?? "GET";
+    // Uptime monitors ask with HEAD: the same as GET, and Node leaves the body out by itself.
+    const origin = req.headers.origin, method = req.method === "HEAD" ? "GET" : req.method ?? "GET";
+    if (!URL.canParse(req.url ?? "/", "http://agent")) return send(res, 400, { error: "That is not a valid address." });
     const url = new URL(req.url ?? "/", "http://agent");
     const path = url.pathname.length > 1 ? url.pathname.replace(/\/$/, "") : url.pathname;
     res.setHeader("x-content-type-options", "nosniff");
@@ -109,7 +111,7 @@ export async function start(config: Config | null, models: Model[] | Team, optio
     if (path.startsWith("/api/setup/") && setup) {
       // No cross-site headers are ever sent here, so only the setup page itself can use it.
       const password = String(req.headers.authorization ?? "").replace(/^Bearer /, "");
-      const result = await setup.handle(method, path.slice("/api/setup/".length), password, method === "POST" || method === "PUT" ? await json(req) : null);
+      const result = await setup.handle(method, path.slice("/api/setup/".length), password, method === "POST" || method === "PUT" ? await json(req) : null, address(req));
       if (!result.file) return send(res, result.status, result.data);
       res.writeHead(200, { "content-type": "application/zip", "content-disposition": `attachment; filename="${result.file.name}"`, "cache-control": "no-store" });
       return void res.end(result.file.body);

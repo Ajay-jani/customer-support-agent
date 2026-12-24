@@ -16,7 +16,7 @@ const rows = (sql: string, ...p: (string | number)[]) => { try { return db.prepa
 console.log(`${config.siteName}, last 24 hours\n\nReplies`);
 const names: Record<string, string> = { ai: "worded by AI", quote: "quoted from the site", calculated: "calculated from prices" };
 for (const r of rows("SELECT kind, how, model = 'memory' AS remembered, COUNT(*) AS n FROM log WHERE at > ? GROUP BY 1, 2, 3 ORDER BY n DESC", day))
-  console.log(`  ${String(r.n).padStart(5)}  ${names[r.how] ?? ({ unknown: "I don't know", refused: "refused (trick)", chat: "greetings and requests for a person", unavailable: "site content unavailable" } as Record<string, string>)[r.kind] ?? r.kind}${r.remembered ? ", from memory (no AI call)" : ""}`);
+  console.log(`  ${String(r.n).padStart(5)}  ${names[r.how] ?? ({ unknown: "I don't know", busy: "AI was busy, asked to try again", refused: "refused (trick)", chat: "greetings and requests for a person", unavailable: "site content unavailable" } as Record<string, string>)[r.kind] ?? r.kind}${r.remembered ? ", from memory (no AI call)" : ""}`);
 console.log("\nAI calls");
 for (const r of rows("SELECT model, COUNT(*) AS n, SUM(result = 'used') AS used, SUM(result = 'failed our checks') AS rejected, SUM(result LIKE 'status%' OR result = 'no reply') AS failed FROM ai_calls WHERE at > ? GROUP BY model ORDER BY n DESC", day))
   console.log(`  ${String(r.n).padStart(5)} of ${ceiling(r.model).day}  ${r.model}: ${r.used} used, ${r.rejected} rejected by our checks, ${r.failed} failed`);

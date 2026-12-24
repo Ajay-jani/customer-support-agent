@@ -24,9 +24,14 @@ export async function loadSql(source: SqlSource, siteUrl: string): Promise<Loade
       const columns = [...new Set(columnsOf(c).map((name) => name.split(".")[0]))];
       const sql = `SELECT ${columns.map(quote).join(", ")} FROM ${quote(c.table)}${conditions.length ? ` WHERE ${conditions.join(" AND ")}` : ""} LIMIT ${MAX_ROWS + 1}`;
       add(out, mapRows(await run(sql, params), c, siteUrl, `${source.type} ${c.table}`));
-      const status = unusedStatus(await columnNames(source.type, c.table, run), c.where);
-      if (status) out.notes.push(draftNote(`${source.type} ${c.table}`, status));
     }
+    // Last, and only advice: a login that may not look at the catalogue must not lose its content over it.
+    try {
+      for (const c of source.collections) {
+        const status = unusedStatus(await columnNames(source.type, c.table, run), c.where);
+        if (status) out.notes.push(draftNote(`${source.type} ${c.table}`, status));
+      }
+    } catch { /* no advice */ }
   });
   return out;
 }

@@ -167,13 +167,21 @@
       if (m.suggestions && m.suggestions.length) node.append(chipsFor(m.suggestions));
       if (m.retry) {
         const retry = el("button", { type: "button" }, "Try again");
-        retry.onclick = () => { transcript = transcript.filter((x) => x !== m); node.remove(); input.focus(); ask(m.retry, true); };
+        retry.onclick = () => { transcript = transcript.filter((x) => x !== m); node.remove(); (touch ? log : input).focus(); ask(m.retry, true); };
         node.append(el("div", { className: "chips" }, retry));
       }
       log.append(node);
       return node;
     }
-    const chipsFor = (list) => el("div", { className: "chips" }, ...list.map((s) => { const b = el("button", { type: "button" }, s); b.onclick = () => { input.focus(); ask(s); }; return b; }));
+    // On a phone, focusing the text box opens the keyboard on top of the answer, so the conversation gets the focus there.
+    const touch = matchMedia("(pointer:coarse)").matches;
+    function choose(q) {
+      // An answer is still on its way: keep the chosen question, ready to be sent.
+      if (busy) { input.value = q; typed(); return input.focus(); }
+      (touch ? log : input).focus();
+      ask(q);
+    }
+    const chipsFor = (list) => el("div", { className: "chips" }, ...list.map((s) => { const b = el("button", { type: "button" }, s); b.onclick = () => choose(s); return b; }));
     const hello = el("div", { className: "hello" }, el("h3", {}, "How can we help?"), el("p", {}, `Ask about ${config.about}. If the website doesn't say, I'll tell you and point you to a person.`), chipsFor(config.suggestions));
     hello.querySelectorAll(".chips button").forEach((b) => b.append(icon("M5 12h14M13 6l6 6-6 6")));
     const redraw = () => { log.replaceChildren(); if (transcript.length) transcript.forEach(draw); else log.append(hello); again.hidden = !transcript.length; };
@@ -241,7 +249,7 @@
       if (found.join("|") === offered) return;
       offered = found.join("|");
       hints.hidden = !found.length;
-      hints.replaceChildren(...found.map((q) => { const b = el("button", { type: "button" }, icon("M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM20 20l-4-4"), q); b.onclick = () => { input.value = ""; typed(); input.focus(); ask(q); }; return b; }));
+      hints.replaceChildren(...found.map((q) => { const b = el("button", { type: "button" }, icon("M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM20 20l-4-4"), q); b.onclick = () => { input.value = ""; typed(); choose(q); }; return b; }));
       status.textContent = found.length ? `${found.length} matching ${found.length === 1 ? "question" : "questions"}. Press the up arrow to choose.` : "";
     }
 

@@ -62,6 +62,8 @@ export class SearchIndex {
     return (c.heading.trim().endsWith("?") && matches(c.heading)) || matches(c.title) ? 1.15 : 1;
   }
 
+  /** In how many passages a word stands. */
+  uses(word: string) { return this.postings.get(word)?.size ?? 0; }
   has(word: string) { return this.postings.has(word); }
 
   private idf(word: string) {

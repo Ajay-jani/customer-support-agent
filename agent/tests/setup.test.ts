@@ -112,7 +112,10 @@ test("only the owner can use the setup, and websites cannot reach each other", a
   assert.equal((await ask("Hi", "https://evil.example")).status, 403); assert.equal((await ask("Hi", "https://evil.example", `localhost-${PORT}`)).status, 403, "naming the site does not help"); assert.equal((await ask("Hi", agent, `localhost-${PORT}`)).status, 200, "the preview works");
   const r = await fetch(`${agent}/api/setup/sites`, { headers: { authorization: `Bearer ${PASSWORD}`, origin: "https://evil.example" } }); assert.equal(r.headers.get("access-control-allow-origin"), null);
   const page = await fetch(`${agent}/setup`); assert.match(page.headers.get("content-security-policy")!, /frame-ancestors 'none'/); assert.doesNotMatch(await page.text(), new RegExp(PASSWORD));
-  for (let i = 0; i < 25; i++) await api("GET", "sites", undefined, "wrong"); assert.equal((await api("GET", "sites", undefined, "wrong")).status, 429); assert.equal((await api("GET", "sites")).status, 200, "the owner is not locked out");
+  // Guessing is stopped for that address, even for the right password; the owner, somewhere else, still gets in.
+  const from = (password: string, address: string) => running.setup!.handle("GET", "sites", password, null, address);
+  for (let i = 0; i < 20; i++) assert.equal((await from("wrong", "203.0.113.9")).status, 401);
+  assert.equal((await from(PASSWORD, "203.0.113.9")).status, 429); assert.equal((await from(PASSWORD, "198.51.100.7")).status, 200, "the owner is not locked out");
 });
 
 test("a website cannot trick the setup into showing a key", async () => {

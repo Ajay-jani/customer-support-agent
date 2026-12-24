@@ -45,6 +45,7 @@ const SYNONYMS: string[][] = [
   ["pet", "dog", "cat"],
   ["parking", "park", "car"],
   ["breakfast", "meal", "food"],
+  ["office", "located", "location", "headquarters"],
 ];
 
 /** Light English stemming. It only has to be consistent, not produce real words. Other scripts pass through unchanged. */
@@ -78,6 +79,7 @@ const PHRASES: [RegExp, string][] = [
   [/\b(?:send|sent|sending|give|giving|bring|take|taking)\b((?: \w+){0,3}?) back\b/g, "return$1"],
   [/\bmoney back\b/g, "refund"],
   [/\bwhat time\b/g, " "],
+  [/\bwhere (?:is|are) (?:your |ur |the )?(?:company|business|team|you guys)\b(?: (?:located|based))?/g, "office"],
   [/\bhow much\b(?= (?:is|are|does|do|for|will)\b)/g, "price"],
 ];
 

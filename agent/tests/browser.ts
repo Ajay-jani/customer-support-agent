@@ -49,7 +49,8 @@ try {
   await q.fill("one\ntwo\nthree\nfour"); check((await q.boundingBox())!.height > 100, "typing: the box grows with the text"); await q.fill("");
   await p.route("**/api/chat", async (r) => { await new Promise((x) => setTimeout(x, 1500)); await r.continue().catch(() => {}); });
   await q.fill("Do you ship abroad?"); await p.keyboard.press("Enter"); await p.keyboard.type("next one"); await p.getByRole("button", { name: "Stop" }).click();
-  check(await q.inputValue() === "next one" && await p.locator("#support-agent .wait").count() === 0, "typing goes on while an answer is loading, and Stop stops it"); await p.unroute("**/api/chat"); await p.waitForTimeout(500);
+  check(await q.inputValue() === "next one" && await p.locator("#support-agent .wait").count() === 0, "typing goes on while an answer is loading, and Stop stops it");
+  await q.fill("Do you ship abroad?"); await p.keyboard.press("Enter"); await q.fill("clean"); await hint.first().click(); check(/clean/i.test(await q.inputValue()), "a question chosen while an answer is loading is kept, not lost"); await p.getByRole("button", { name: "Stop" }).click(); await q.fill("next one"); await p.waitForTimeout(500); await p.unroute("**/api/chat"); await p.waitForTimeout(500);
   await p.goto("http://localhost:3300/lamps"); await p.locator("#support-agent .panel").waitFor(); check(await p.locator("#support-agent .me").count() === 3, "conversation survives moving to another page");
   check(await q.inputValue() === "next one", "a half-typed question survives moving to another page"); if (shots) await p.screenshot({ path: `${shots}/w-chat.png` });
   for (let i = 0; i < 6; i++) { await p.locator("#support-agent #q").fill("hi"); await p.keyboard.press("Enter"); await p.waitForTimeout(150); }
@@ -64,6 +65,7 @@ try {
   const box = (await m.locator("#support-agent .panel").boundingBox())!; check(box.x === 0 && box.width === 320 && Math.round(box.height) === 640, "phone: chat fills the screen");
   const small = await m.locator("#support-agent").evaluate((h) => [...h.shadowRoot!.querySelectorAll<HTMLElement>(".panel button, .chips a, .panel textarea")].filter((e) => e.offsetParent && (e.offsetHeight < 44 || e.offsetWidth < 44)).length);
   check(small === 0, "phone: every control is at least 44 px"); check(await m.locator("#support-agent #q").evaluate((e) => parseFloat(getComputedStyle(e).fontSize)) >= 16, "phone: text size does not trigger zoom");
+  check(await m.evaluate(() => document.querySelector("#support-agent")!.shadowRoot!.activeElement?.id !== "q"), "phone: choosing a question does not open the keyboard over the answer");
   if (shots) await m.screenshot({ path: `${shots}/phone-answer.png` });
   await phone.setOffline(true); await m.locator("#support-agent #q").fill("Is delivery free?"); await m.getByRole("button", { name: "Send" }).tap(); await last(m).getByText("couldn't connect").waitFor();
   await phone.setOffline(false); await m.getByRole("button", { name: "Try again" }).tap(); await last(m).getByText("3,000").waitFor(); check(true, "lost connection: explained, and Try again works");

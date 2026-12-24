@@ -17,7 +17,7 @@ export async function loadMongo(source: Extract<Source, { type: "mongodb" }>, si
       add(out, mapRows(rows as Row[], c, siteUrl, `mongodb ${c.collection}`));
       // The names of the fields only, never their values, to warn about drafts.
       const names = { $map: { input: { $objectToArray: "$$ROOT" }, in: "$$this.k" } };
-      const [first] = await client.db(source.database).collection(c.collection).aggregate([{ $limit: 1 }, { $project: { _id: 0, names } }], { maxTimeMS: 10_000 }).toArray();
+      const [first] = await client.db(source.database).collection(c.collection).aggregate([{ $limit: 1 }, { $project: { _id: 0, names } }], { maxTimeMS: 10_000 }).toArray().catch(() => []);
       const status = unusedStatus(first?.names ?? [], c.where);
       if (status) out.notes.push(draftNote(`mongodb ${c.collection}`, status));
     }

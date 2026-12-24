@@ -1,10 +1,11 @@
 // What must never reach a visitor. Content is filtered when it is read, so a private page or key is not even in the
 // agent's memory: no question, however clever, can bring it out.
 
-const PRIVATE_FOLDERS = "cart|basket|checkout|account|my-?account|login|log-in|signin|sign-in|logout|register|sign-?up|reset-password|forgot-password|admin|administrator|wp-admin|wp-login\\.php|wp-json|cpanel|phpmyadmin|dashboard|backend|backoffice|staff-only|intranet|internal|drafts?|preview";
-const PRIVATE_PATH = new RegExp(`/(${PRIVATE_FOLDERS})(/|$)`, "i");
+const PRIVATE_PATH = /\/(cart|checkout|account|my-?account|login|log-in|signin|sign-in|logout|reset-password|forgot-password|admin|administrator|wp-admin|wp-login\.php|wp-json|cpanel|phpmyadmin|backoffice|staff-only|intranet)(\/|$)/i;
+/** Private at the top of a site, but not further down: "/dashboard" is, "/services/dashboard" and "/products/basket" are for sale. */
+const PRIVATE_AT_TOP = /^\/(\w\w(-\w\w)?\/)?(basket|register|sign-?up|dashboard|backend|internal|drafts?|preview)(\/|$)/i;
 /** "/admin/orders" is private. "/help/account" is a public help page, so help folders are let through. */
-export const isPrivatePath = (path: string) => PRIVATE_PATH.test(path) && !/^\/(\w\w\/)?(help|docs?|support|faqs?|kb|knowledge-?base|blog|guides?)\//i.test(path);
+export const isPrivatePath = (path: string) => (PRIVATE_PATH.test(path) || PRIVATE_AT_TOP.test(path)) && !/^\/(\w\w\/)?(help|docs?|support|faqs?|kb|knowledge-?base|blog|guides?)\//i.test(path);
 
 /** Keys and logins that ended up in public text by mistake are not repeated. */
 const SECRET = /\bAIza[\w-]{30,}|\bgsk_\w{20,}|\bsk[-_](live|test|or|ant|proj)[-_][\w-]{16,}|\bgh[pousr]_\w{30,}|\bxox[abp]-[\w-]{20,}|\bAKIA[0-9A-Z]{16}\b|-----BEGIN [A-Z ]*PRIVATE KEY|\b(postgres(ql)?|mysql|mongodb(\+srv)?|redis):\/\/[^\s:/]+:[^\s@]+@/;

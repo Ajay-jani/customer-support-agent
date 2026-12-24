@@ -9,6 +9,8 @@ const KEEP_LOG_DAYS = 30;
 
 /** One home gets a whole block of IPv6 addresses (a /64), so the block is what counts as one address. */
 export function network(address: string): string {
+  // Some proxies add the port, which is new for every connection: 1.2.3.4:5678 or [2001:db8::1]:443
+  address = address.replace(/^(\d+\.\d+\.\d+\.\d+):\d+$/, "$1").replace(/^\[([^\]]+)\](:\d+)?$/, "$1");
   const v4 = address.match(/^(?:::ffff:)?(\d+\.\d+\.\d+\.\d+)$/i);
   if (v4) return v4[1];
   if (!address.includes(":")) return address;

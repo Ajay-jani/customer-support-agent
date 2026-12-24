@@ -3,6 +3,7 @@
 import type { Source } from "../config.ts";
 import type { Doc } from "../documents.ts";
 import { htmlToSections, htmlToText } from "../html.ts";
+import { isPrivatePath } from "../public.ts";
 import { getJson } from "./http.ts";
 import type { Loaded } from "./index.ts";
 
@@ -28,7 +29,8 @@ export async function loadWordPress(source: Extract<Source, { type: "wordpress" 
     const items = await all(`/wp/v2/${type}`, "&_fields=title,link,content");
     let empty = 0;
     for (const p of items) {
-      if (p.content?.protected) continue;
+      // Shop plugins keep their cart and account as ordinary pages.
+      if (p.content?.protected || !URL.canParse(p.link) || isPrivatePath(new URL(p.link).pathname)) continue;
       const sections = htmlToSections(p.content?.rendered ?? "");
       if (!sections.length) { empty++; continue; }
       out.docs.push({ title: htmlToText(p.title?.rendered ?? ""), url: p.link, kind: type, sections });

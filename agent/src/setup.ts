@@ -7,6 +7,7 @@ import { ConfigError, parseConfig, type Config } from "./config.ts";
 import { get } from "./connectors/http.ts";
 import { discover, SetupError, siteId, toAddress } from "./discover.ts";
 import { Knowledge } from "./knowledge.ts";
+import { network } from "./limits.ts";
 import { contentFile, type Site } from "./site.ts";
 import { zip } from "./zip.ts";
 
@@ -23,7 +24,8 @@ export class Setup {
   /** Set when the password was made here, so that the start-up message can show a link with it. */
   readonly generatedKey: string | null = null;
   private keyHash: Buffer;
-  private wrong: number[] = [];
+  /** Wrong passwords of the last minute, by address. */
+  private wrong = new Map<string, number[]>();
   private jobs = new Map<string, Job>();
   private sites: Map<string, Site>;
   private open: (id: string, config: Config) => Site;
@@ -63,11 +65,14 @@ export class Setup {
     }
   }
 
-  async handle(method: string, path: string, password: string, body: any): Promise<Result> {
-    this.wrong = this.wrong.filter((t) => t > Date.now() - 60_000);
+  async handle(method: string, path: string, password: string, body: any, address = "unknown"): Promise<Result> {
+    const from = network(address);
+    for (const [who, times] of this.wrong) { const recent = times.filter((t) => t > Date.now() - 60_000); if (recent.length) this.wrong.set(who, recent); else this.wrong.delete(who); }
+    const wrong = this.wrong.get(from) ?? [];
+    // Checked before the password: otherwise a guesser could go on, and the right guess would still open the page.
+    if (wrong.length >= 20) return fail(429, "Too many wrong passwords. Wait a minute and try again.");
     if (!timingSafeEqual(sha(password), this.keyHash)) {
-      if (this.wrong.length >= 20) return fail(429, "Too many wrong passwords. Wait a minute and try again.");
-      this.wrong.push(Date.now());
+      this.wrong.set(from, [...wrong, Date.now()]);
       return fail(401, "That is not the setup password.");
     }
     const [what, id = "", action = ""] = path.split("/");

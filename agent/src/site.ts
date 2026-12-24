@@ -81,9 +81,9 @@ export class Site {
       if (visitor !== "none" && (reply.kind === "answer" || reply.kind === "unknown")) {
         if (sessions.size >= MAX_SESSIONS) sessions.delete(sessions.keys().next().value!);
         sessions.delete(key);
-        sessions.set(key, { turns: [{ question: redact(message), topic: reply.sources.length === 1 ? reply.sources[0].title : "" }], at: Date.now() });
+        sessions.set(key, { turns: [{ question: redact(message), topic: reply.sources.length === 1 ? reply.sources[0].title : "", from: reply.sources[0] }], at: Date.now() });
       }
-      try { store.record({ kind: reply.kind, how: reply.how, model: reply.model, prompt: PROMPT_VERSION, ms: Date.now() - began, question: redact(message) }); }
+      try { store.record({ kind: reply.busy ? "busy" : reply.kind, how: reply.how, model: reply.model, prompt: PROMPT_VERSION, ms: Date.now() - began, question: redact(message) }); }
       catch (e) { this.log(`could not write the log: ${(e as Error).message}`); } // never lose a good answer over the log
     }
     return { status: reply.kind === "limit" ? 429 : 200, data: {
