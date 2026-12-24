@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { resolve } from "node:path";
-import { AiChain, teamFromEnv, type Model, type Team } from "./ai.ts";
+import { AiChain, PLATFORMS, teamFromEnv, type Model, type Team } from "./ai.ts";
 import { Budget } from "./budget.ts";
 import { ConfigError, loadConfig, type Config } from "./config.ts";
 import type { Knowledge } from "./knowledge.ts";
@@ -44,10 +44,10 @@ export async function start(config: Config | null, models: Model[] | Team, optio
       else { site.knowledge.keepFresh(log); site.searchByMeaning(options.vectors ? modelDir : null); }
       return site;
     }, log);
-    setup.aiStatus = () => [["gemini", "Google Gemini"], ["groq", "Groq"], ["openrouter", "OpenRouter"], ["local", "Your own model"], ["paid", "Paid model"]].flatMap(([id, name]) => {
+    setup.aiStatus = () => [...PLATFORMS, { id: "local", name: "Your own model", paid: false }, { id: "paid", name: "Paid model", paid: true }].flatMap(({ id, name, paid }) => {
       const mine = (ai?.models ?? []).filter((m) => m.name.startsWith(`${id}:`)), days = mine.map((m) => budget!.today(m.name));
-      if (!mine.length) return ["local", "paid"].includes(id) ? [] : [{ name, on: false }];
-      return [{ name, on: true, ready: mine.some((m) => budget!.available(m.name)), used: days.reduce((n, d) => n + d.used, 0), limit: days.reduce((n, d) => n + d.limit, 0) }];
+      if (!mine.length) return paid || id === "local" ? [] : [{ name, on: false }];
+      return [{ name, on: true, paid, ready: mine.some((m) => budget!.available(m.name)), used: days.reduce((n, d) => n + d.used, 0), limit: days.reduce((n, d) => n + d.limit, 0) }];
     });
     if (!config) { shared = new Store(setup.dataDir); useAi(shared); }
     if (options.vectors) modelDir ??= setup.dataDir;
@@ -68,6 +68,8 @@ export async function start(config: Config | null, models: Model[] | Team, optio
   const cleaning = setInterval(() => {
     for (const task of [() => budget?.cleanUp(), ...[...sites.values()].map((s) => () => s.cleanUp())]) try { task(); } catch (e) { log(`clean-up failed: ${(e as Error).message}`); }
   }, 10 * 60_000);
+
+  void ai?.checkKeys().catch(() => {});
 
   let warned = false;
   const address = (req: IncomingMessage) => {

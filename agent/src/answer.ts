@@ -151,7 +151,7 @@ async function find(question: string, last: Turn | undefined, knowledge: Knowled
         log(`${agrees ? "two models agree" : "second opinion wanted"}: ${v.doubt ?? "another model found no answer"} | ${v.answer.slice(0, 160)}`);
         doubtful.push(v);
         return partner ? (v.hidden ? partner : v) : null;
-      }, allowAi, isMessy(question, index) ? "messy" : "answer", !quote);
+      }, allowAi, isMessy(question, index) ? "messy" : isHard(question) ? "hard" : "answer", !quote);
       if (reply && !reply.result.answerable) return { ...unknown(), model: reply.model };
       // The models disagree and nobody could settle it: do not guess.
       if (!reply && cannot) return unknown();
@@ -193,6 +193,9 @@ function isMessy(q: string, index: SearchIndex): boolean {
   const unknown = words.filter((w) => !index.has(w)).length;
   return slang || rawWords(q).length > 25 || (q.match(/\?/g) ?? []).length > 1 || (words.length >= 3 && unknown / words.length >= 0.5);
 }
+
+/** Conditions, exceptions and comparisons need careful reading, so they go to the most capable model. */
+const isHard = (q: string) => tokenize(q).length >= 3 && /\b(if|unless|except|already|still|instead|compare|versus|vs|difference|better|what happens|both|even though)\b/i.test(q);
 
 /** The site's own questions closest to what was asked. Clicking one always gives an exact answer, without AI. */
 function suggest(close: Chunk[], knowledge: Knowledge, config: Config): string[] {

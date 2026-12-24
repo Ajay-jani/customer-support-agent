@@ -35,13 +35,13 @@ import Script from "next/script";                    // top of app/layout.tsx
 
 ## 3. AI keys (free)
 
-1. Get a key: [Gemini](https://aistudio.google.com/apikey) (best start), [Groq](https://console.groq.com/keys) or [OpenRouter](https://openrouter.ai/settings/keys).
+1. Get a key: [Gemini](https://aistudio.google.com/apikey) (best start), [Groq](https://console.groq.com/keys) or [OpenRouter](https://openrouter.ai/settings/keys). More free platforms, and Claude: [AI-KEYS.md](agent/AI-KEYS.md).
 2. In the `agent` folder, copy `.env.example` to `.env` and paste the key after the `=`.
 3. Restart the agent: `Ctrl+C`, then `npm start`. On a server: `docker compose up -d`.
 
 To change or remove a key, edit the same line and restart.
 
-One key is enough. More keys are backups. The setup page shows how much is used. **Keep `.env` private:** never put it on GitHub or in your website.
+Run `npm run keys` to see which keys work. One key is enough. More keys are backups. The setup page shows how much is used. **Keep `.env` private:** never put it on GitHub or in your website.
 
 ## 4. Go live
 

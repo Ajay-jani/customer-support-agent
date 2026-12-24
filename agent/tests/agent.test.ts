@@ -191,9 +191,9 @@ test("Gemini and OpenAI-style requests: format, key placement, and resting after
   const seen: any[] = []; let status = 200;
   const s = createServer(async (req, res) => { let b = ""; for await (const c of req) b += c; seen.push({ url: req.url, headers: req.headers, body: JSON.parse(b) }); const reply = JSON.stringify({ answerable: false, answer: "", quotes: [] });
     res.writeHead(status).end(JSON.stringify(req.url!.includes("generateContent") ? { candidates: [{ content: { parts: [{ thought: true, text: "hmm" }, { text: reply }] } }] } : { choices: [{ message: { content: "```json\n" + reply + "\n```" } }] })); }).listen(55200);
-  const chain = new AiChain(modelsFromEnv({ AI_MODELS: "gemini:gemini-9-flash,local:l-1", GEMINI_API_KEY: "k", GEMINI_BASE_URL: "http://127.0.0.1:55200", LOCAL_AI_URL: "http://127.0.0.1:55200/v1/chat/completions" }));
+  const chain = new AiChain(modelsFromEnv({ AI_MODELS: "gemini:gemini-9-flash,local:l-1", GEMINI_API_KEY: "test-key-1", GEMINI_BASE_URL: "http://127.0.0.1:55200", LOCAL_AI_URL: "http://127.0.0.1:55200/v1/chat/completions" }));
   assert.equal((await chain.ask("s", "u", (r) => r))!.model, "gemini:gemini-9-flash");
-  assert.equal(seen[0].headers["x-goog-api-key"], "k"); assert.doesNotMatch(seen[0].url, /key/); assert.equal(seen[0].body.generationConfig.responseMimeType, "application/json");
+  assert.equal(seen[0].headers["x-goog-api-key"], "test-key-1"); assert.doesNotMatch(seen[0].url, /key/); assert.equal(seen[0].body.generationConfig.responseMimeType, "application/json");
   status = 429; await chain.ask("s", "u", (r) => r); const calls = seen.length;
   await chain.ask("s", "u", (r) => r); assert.equal(seen.length, calls, "both models are resting");
   assert.equal(modelsFromEnv({}).length, 0);

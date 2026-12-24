@@ -1,7 +1,8 @@
 // Which model does which job, that nothing can cost money by accident, and search by meaning.
 import assert from "node:assert/strict";
+import { createServer } from "node:http";
 import { test } from "node:test";
-import { AiChain, modelsFromEnv, mustBeFree, teamFromEnv, type Model } from "../src/ai.ts";
+import { AiChain, modelsFromEnv, mustBeFree, PLATFORMS, readJson, realKey, teamFromEnv, type Model } from "../src/ai.ts";
 import { answer } from "../src/answer.ts";
 import { Budget, ceiling, ProviderError } from "../src/budget.ts";
 import { loadConfig } from "../src/config.ts";
@@ -11,20 +12,20 @@ import { combine, Vectors } from "../src/vectors.ts";
 
 const config = loadConfig(new URL("../examples/lampwright-sqlite.json", import.meta.url).pathname);
 const k = new Knowledge(config); await k.refresh();
-const keys = { GEMINI_API_KEY: "k", GROQ_API_KEY: "k", OPENROUTER_API_KEY: "k" } as NodeJS.ProcessEnv;
+const keys = { GEMINI_API_KEY: "test-key-1", GROQ_API_KEY: "test-key-2", OPENROUTER_API_KEY: "test-key-3" } as NodeJS.ProcessEnv;
 const spy = (name: string, does: () => unknown = () => ({ answerable: false, answer: "", quotes: [] })) => { const m = { name, calls: 0, async ask() { m.calls++; return does(); } }; return m; };
 const down = (status: number) => () => { throw new ProviderError(status, "no"); };
 
 test("models that could cost money are refused", () => {
-  for (const [p, m] of [["openrouter", "openai/gpt-5"], ["openrouter", "nvidia/nemotron-3.5-super-vl"], ["gemini", "gemini-3.5-pro"], ["gemini", "gemini-3.1-pro-preview"]])
+  for (const [p, m] of [["openrouter", "openai/gpt-5"], ["openrouter", "nvidia/nemotron-3.5-super-vl"], ["gemini", "gemini-3.5-pro"], ["gemini", "gemini-3.1-pro-preview"], ["cloudflare", "@cf/zai-org/glm-5.3"], ["zai", "glm-5.3"], ["requesty", "openai/gpt-5"]])
     assert.throws(() => mustBeFree(p, m), /not on a free plan/, `${p}:${m}`);
   assert.throws(() => modelsFromEnv({ ...keys, AI_MODELS: "openrouter:anthropic/some-model" }), /not on a free plan/);
   for (const list of Object.values(teamFromEnv(keys))) { assert.ok(list.length >= 3, "every task has at least two backups"); assert.ok(list.every((m) => !m.name.startsWith("paid:"))); }
 });
 
-test("the smallest model never answers customers: it got a cancellation rule wrong", () => {
-  const team = teamFromEnv(keys), has = (l: Model[]) => l.some((m) => m.name.includes("gpt-oss-20b"));
-  assert.deepEqual([has(team.answer), has(team.messy), has(team.words)], [false, false, true]);
+test("the GPT-OSS models never answer customers: they got a cancellation rule wrong", () => {
+  const team = teamFromEnv(keys), has = (l: Model[]) => l.some((m) => m.name.includes("gpt-oss"));
+  assert.deepEqual([has(team.answer), has(team.messy), has(team.words)], [false, false, true]); assert.equal(has(team.hard), false);
 });
 
 test("the paid model needs all three settings, goes first with free ones behind it, and has a daily ceiling", () => {
@@ -35,7 +36,7 @@ test("the paid model needs all three settings, goes first with free ones behind 
 });
 
 test("everyday and messy questions go to different models", async () => {
-  const everyday = spy("gemini:a"), messy = spy("groq:b"), words = spy("groq:c"), ai = () => new AiChain({ answer: [everyday], messy: [messy], words: [words] });
+  const everyday = spy("gemini:a"), messy = spy("groq:b"), words = spy("groq:c"), ai = () => new AiChain({ answer: [everyday], messy: [messy], hard: [messy], words: [words] });
   await answer("Do you have a showroom in Mumbai?", [], k, config, ai()); assert.deepEqual([everyday.calls, messy.calls], [1, 0]);
   await answer("hii i orderd 2 lmp last weak n 1 is brokn wen it cam wat shud i do plz", [], k, config, ai()); assert.deepEqual([everyday.calls, messy.calls], [1, 1]);
 });
@@ -80,4 +81,82 @@ test("if search by meaning breaks, word search answers", async () => {
   const v = new Vectors(new Store(":memory:").db, fake().embed), own = Object.assign(Object.create(Object.getPrototypeOf(k)), k); await v.index(k.index.chunks);
   v.search = async () => { throw new Error("broken"); }; own.vectors = v;
   assert.match((await answer("Can I pay by UPI", [], own, config, new AiChain([]))).text, /UPI/);
+});
+
+const CLAUDE_KEY = "sk-ant-test-0000000000";
+/** Stands in for Anthropic's servers, so that these tests cost nothing. */
+async function fakeClaude(does: (model: string) => { status?: number; stop?: string; text?: string }, run: (url: string, seen: { path: string; body: any }[]) => Promise<void>) {
+  const seen: { path: string; body: any }[] = [];
+  const server = createServer(async (req, res) => {
+    let s = ""; for await (const p of req) s += p;
+    const body = s ? JSON.parse(s) : null, { status = 200, stop = "end_turn", text = "{}" } = does(body?.model ?? "list");
+    seen.push({ path: req.url!, body });
+    res.writeHead(status, { "content-type": "application/json" });
+    res.end(JSON.stringify(status !== 200 ? { type: "error", error: { type: "x", message: "no" } } : body ? { id: "m", type: "message", role: "assistant", model: body.model, stop_reason: stop, content: [{ type: "thinking", thinking: "", signature: "s" }, { type: "text", text }], usage: { input_tokens: 1, output_tokens: 1 } } : { data: [], has_more: false }));
+  });
+  await new Promise<void>((r) => server.listen(0, r));
+  try { await run(`http://127.0.0.1:${(server.address() as { port: number }).port}`, seen); } finally { server.closeAllConnections(); server.close(); }
+}
+const GOOD = JSON.stringify({ check: "c", answerable: true, answer: "yes", quotes: [] });
+
+test("an empty or placeholder Claude key changes nothing: the free team does the work", () => {
+  for (const v of ["", " ", "null", "undefined", "your-key-here", "[API_KEY]", "<paste your key>", "sk-ant-your-key"]) {
+    assert.equal(realKey(v), "", v);
+    assert.ok(Object.values(teamFromEnv({ ...keys, ANTHROPIC_API_KEY: v })).flat().every((m) => !m.name.startsWith("claude:")), v);
+  }
+});
+
+test("with a Claude key every job goes to Claude first, harder jobs to the stronger model, and the free team stays behind it", () => {
+  const team = teamFromEnv({ ...keys, ANTHROPIC_API_KEY: CLAUDE_KEY });
+  assert.deepEqual([team.words[0].name, team.answer[0].name, team.hard[0].name], ["claude:claude-haiku-5-5", "claude:claude-sonnet-5-6", "claude:claude-opus-5-6"]);
+  for (const list of Object.values(team)) assert.ok(list.filter((m) => !m.name.startsWith("claude:")).length >= 3);
+});
+
+test("Claude is asked for exactly our format, and its reply is read past the thinking", async () => {
+  await fakeClaude(() => ({ text: GOOD }), async (url, seen) => {
+    const reply = await new AiChain(teamFromEnv({ ANTHROPIC_API_KEY: CLAUDE_KEY, ANTHROPIC_BASE_URL: url })).ask("s", "u", (r: any) => r.answer);
+    assert.deepEqual(reply, { result: "yes", model: "claude:claude-sonnet-5-6" });
+    assert.equal(seen[0].body.output_config.format.type, "json_schema"); assert.equal(seen[0].body.output_config.format.schema.additionalProperties, false);
+    assert.ok(!("temperature" in seen[0].body), "current Claude models refuse it");
+  });
+});
+
+test("no credit, a refused key, a cut-off reply or a refusal: the free model answers the same question, and Claude rests", async () => {
+  for (const bad of [{ status: 401 }, { status: 402 }, { status: 400 }, { status: 529 }, { stop: "max_tokens", text: '{"che' }, { stop: "refusal", text: "" }]) await fakeClaude(() => bad, async (url) => {
+    const budget = new Budget(), free = spy("gemini:free", () => ({ answer: "free" })), chain = () => new AiChain([...modelsFromEnv({ ANTHROPIC_API_KEY: CLAUDE_KEY, ANTHROPIC_BASE_URL: url }), free], { budget });
+    assert.equal((await chain().ask("s", "u", (r: any) => r.answer))?.model, "gemini:free", JSON.stringify(bad));
+    if (bad.status && bad.status < 500) assert.ok(budget.readyIn("claude:claude-sonnet-5-6") > 30 * 60_000, "not tried again for every visitor");
+  });
+});
+
+test("a wrong key is found at the start, before any visitor waits for it", async () => {
+  await fakeClaude(() => ({ status: 401 }), async (url, seen) => {
+    const ai = new AiChain(teamFromEnv({ ANTHROPIC_API_KEY: CLAUDE_KEY, ANTHROPIC_BASE_URL: url })); await ai.checkKeys();
+    assert.equal(ai.available, false); assert.deepEqual(seen.map((s) => s.path.split("?")[0]), ["/v1/models"], "checking costs nothing");
+  });
+  await fakeClaude(() => ({ status: 500 }), async (url) => {
+    const ai = new AiChain(teamFromEnv({ ANTHROPIC_API_KEY: CLAUDE_KEY, ANTHROPIC_BASE_URL: url })); await ai.checkKeys();
+    assert.equal(ai.available, true, "a passing fault is not a wrong key");
+  });
+});
+
+test("questions with conditions go to the most capable model", async () => {
+  const everyday = spy("gemini:a"), hard = spy("groq:b"), ai = () => new AiChain({ answer: [everyday], messy: [everyday], hard: [hard], words: [everyday] });
+  await answer("What happens if my lamp arrives broken?", [], k, config, ai()); assert.equal(hard.calls, 1);
+  await answer("Do you have a showroom in Mumbai?", [], k, config, ai()); assert.equal(hard.calls, 1);
+});
+
+test("the new free platforms are called at the right address with their own settings", async () => {
+  const real = globalThis.fetch, calls: { url: string; auth: string; body: any }[] = [];
+  globalThis.fetch = (async (url: any, init: any) => { calls.push({ url: String(url), auth: init.headers.authorization, body: JSON.parse(init.body) }); return new Response(JSON.stringify({ choices: [{ message: { content: `Here it is:\n\`\`\`json\n${GOOD}\n\`\`\`` } }] })); }) as typeof fetch;
+  try {
+    for (const m of modelsFromEnv({ CLOUDFLARE_ACCOUNT_ID: "acc-12345678", CLOUDFLARE_API_TOKEN: "tok-12345678", ZAI_API_KEY: "zai-12345678", REQUESTY_API_KEY: "req-12345678" })) assert.equal(((await m.ask("s", "u", AbortSignal.timeout(1000))) as any).answer, "yes", m.name);
+  } finally { globalThis.fetch = real; }
+  assert.deepEqual(calls.map((c) => [new URL(c.url).host, c.auth]), [["api.cloudflare.com", "Bearer tok-12345678"], ["api.cloudflare.com", "Bearer tok-12345678"], ["router.requesty.ai", "Bearer req-12345678"], ["api.z.ai", "Bearer zai-12345678"]]);
+  assert.deepEqual(calls[0].body.chat_template_kwargs, { enable_thinking: false }, "thinking takes longer than visitors wait");
+  assert.match(calls[0].url, /accounts\/acc-12345678\/ai\/v1/); assert.deepEqual(calls[3].body.thinking, { type: "disabled" }); assert.ok(!("response_format" in calls[2].body));
+  assert.deepEqual(modelsFromEnv({ CLOUDFLARE_API_TOKEN: "tok-12345678" }), [], "both Cloudflare values are needed");
+  for (const p of PLATFORMS) assert.match(p.link, /^https:\/\//);
+  for (const m of modelsFromEnv(keys)) assert.ok(ceiling(m.name).day <= 500, `${m.name} has a ceiling`);
+  assert.deepEqual(readJson({ a: 1 }), { a: 1 }); assert.throws(() => readJson("no json here"));
 });

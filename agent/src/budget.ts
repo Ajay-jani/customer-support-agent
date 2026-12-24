@@ -26,6 +26,12 @@ export function ceiling(model: string): { minute: number; day: number } {
   if (model.startsWith("gemini:")) return { minute: 5, day: 100 };
   if (model.startsWith("groq:")) return { minute: 3, day: 90 };
   if (model.startsWith("openrouter:")) return { minute: 10, day: 45 };
+  // One allowance for the whole account. Cloudflare: 10,000 units, shared by two
+  // models: 110 Gemma answers use about 4,750 of them and 150 GLM answers about 4,650. Requesty: 200. Z.ai publishes none.
+  if (model.startsWith("cloudflare:")) return { minute: 30, day: /gemma/.test(model) ? 110 : /glm/.test(model) ? 150 : 60 };
+  if (model.startsWith("requesty:")) return { minute: 18, day: 190 };
+  if (model.startsWith("zai:")) return { minute: 10, day: 300 };
+  if (model.startsWith("claude:")) return { minute: 30, day: Number(process.env.CLAUDE_PER_DAY) || 200 };
   // A paid model has a hard daily ceiling too, so a rush can never turn into a bill.
   if (model.startsWith("paid:")) return { minute: 30, day: Number(process.env.PAID_AI_PER_DAY) || 200 };
   return { minute: Infinity, day: Infinity };
@@ -41,6 +47,8 @@ export class Budget {
     db.exec(`CREATE TABLE IF NOT EXISTS ai_calls (model TEXT, at INTEGER, result TEXT);
       CREATE INDEX IF NOT EXISTS ai_calls_at ON ai_calls (model, at);
       CREATE TABLE IF NOT EXISTS ai_rest (model TEXT PRIMARY KEY, until INTEGER, failures INTEGER, reason TEXT);`);
+    // A key may have been corrected since the last start, so refused ones get a new chance.
+    db.exec("DELETE FROM ai_rest WHERE reason LIKE 'status 40_:%'");
   }
 
   private since(model: string, from: number) { return this.db.prepare("SELECT COUNT(*) AS n FROM ai_calls WHERE model = ? AND at > ?").get(model, from)!.n as number; }
@@ -87,7 +95,7 @@ export class Budget {
     this.finish(id, status ? `status ${status}` : "no reply");
     const failures = ((this.db.prepare("SELECT failures FROM ai_rest WHERE model = ?").get(model)?.failures as number) ?? 0) + 1;
     let rest = Math.min(10 * MINUTE, 10_000 * 2 ** (failures - 1)); // 10 s, 20 s, 40 s ... for anything that may pass
-    if ([401, 403, 404].includes(status)) rest = HOUR; // a wrong key or model name does not fix itself
+    if ([401, 402, 403, 404].includes(status) || (status === 400 && model.startsWith("claude:"))) rest = HOUR; // a wrong key, model name or empty balance does not fix itself
     if (status === 429) {
       const asked = (error as ProviderError).retryAfterMs;
       rest = (error as ProviderError).daily ? Math.max(asked ?? 0, model.startsWith("gemini:") ? untilPacificMidnight(now) : HOUR) : Math.max(asked ?? MINUTE, rest);
@@ -96,6 +104,8 @@ export class Budget {
     this.db.prepare("INSERT OR REPLACE INTO ai_rest VALUES (?, ?, ?, ?)").run(model, now + rest, failures, (error as Error).message);
     return rest;
   }
+
+  rejectKey(model: string, now = Date.now()) { this.db.prepare("INSERT OR REPLACE INTO ai_rest VALUES (?, ?, 1, 'status 401: the key was refused')").run(model, now + HOUR); }
 
   cleanUp(now = Date.now()) { this.db.prepare("DELETE FROM ai_calls WHERE at < ?").run(now - 30 * DAY); }
 }

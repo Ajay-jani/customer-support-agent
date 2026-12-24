@@ -41,7 +41,7 @@ async function home() {
   show("home");
   const on = ai.filter((a) => a.on);
   $("ai-sum").textContent = on.length ? `AI is on: ${on.map((a) => a.name).join(", ")}` : "AI is off, so the chat only quotes your pages";
-  $("ai-list").replaceChildren(...ai.map((a) => Object.assign(document.createElement("li"), { textContent: !a.on ? `${a.name}: no key` : `${a.name}: ${a.limit == null ? "ready" : `${a.used} of ${a.limit} free calls used in 24 hours`}${a.ready ? "" : ", resting now"}` })));
+  $("ai-list").replaceChildren(...ai.map((a) => Object.assign(document.createElement("li"), { textContent: !a.on ? `${a.name}: no key` : `${a.name}: ${a.limit == null ? "ready" : `${a.used} of ${a.limit} ${a.paid ? "paid" : "free"} calls used in 24 hours`}${a.ready ? "" : ", resting now"}` })));
   $("have").hidden = !sites.length;
   $("sites").replaceChildren(...sites.map((s) => {
     const li = document.createElement("li"), b = document.createElement(s.editable ? "button" : "p"), name = document.createElement("span"), where = document.createElement("span");

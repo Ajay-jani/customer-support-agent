@@ -17,7 +17,7 @@ Needs Node.js 24 or later.
 cd agent && npm install && cp .env.example .env && npm run setup            # opens the setup page, http://localhost:4000
 ```
 
-Add free keys to `agent/.env` to turn AI on: Gemini, Groq and OpenRouter. One is enough; each extra one is another backup. Without any, the agent quotes the site directly.
+Add free keys to `agent/.env` to turn AI on: Gemini, Groq, Cloudflare, Z.ai, Requesty and OpenRouter, none of which needs a card. One is enough; each extra one is another backup. `npm run keys` says which ones work. Links and rules: [AI-KEYS.md](agent/AI-KEYS.md). Without any, the agent quotes the site directly.
 
 ## Put it on a website
 
@@ -90,13 +90,16 @@ The content is copied into memory and refreshed every 15 minutes. Visitors' ques
 | Finding pages by meaning | Small model on your own server | No key, no limit, nothing leaves the server |
 | Everyday questions | Gemini 3.5 Flash-Lite | Accurate, largest free allowance |
 | Bad spelling, mixed languages, long stories | Qwen 3.8 on Groq | Did best on these, replies in about half a second |
+| Backups | Gemma and GLM on Cloudflare, then OpenRouter, Requesty and Z.ai | [Test results and pictures](agent/AI-PLATFORMS.md) |
 | Search words, on large sites only | GPT-OSS 20B on Groq | Easy work, saves the better models |
 
 Behind each first choice stand two to four free backups on separate allowances. The order is in `TASKS` in `src/ai.ts`.
 
 **It cannot use a paid model by accident.** Any model that isn't on a free plan is refused at start-up. This checks the model, not your account: if you switch on billing at a provider, that provider may charge for the same model.
 
-**To use a paid model on purpose,** fill in all three `PAID_AI_` lines in `.env`. It then goes first, with the free models behind it, and stops at 200 calls a day unless you change `PAID_AI_PER_DAY`.
+**To use Claude,** fill in `ANTHROPIC_API_KEY`. Haiku then finds search words, Sonnet answers everyday questions and Opus the difficult ones. If the key is empty, wrong or out of credit, the free models do the work.
+
+**To use another paid model,** fill in all three `PAID_AI_` lines in `.env`. It then goes first, with the free models behind it, and stops at 200 calls a day unless you change `PAID_AI_PER_DAY`.
 
 **Search by meaning** downloads its model once from Hugging Face (about 140 MB) and keeps its vectors in the agent's SQLite file, so there is no vector database to run. Set `"vectors": false` to turn it off on a small server: with it the agent uses about 500 MB of memory.
 
