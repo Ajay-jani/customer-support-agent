@@ -206,6 +206,8 @@ export class AiChain {
   }
 
   get enabled() { return this.models.length > 0; }
+  /** Is there a second model that could confirm the first? */
+  get several() { return this.models.length > 1; }
   get available() { return this.models.some((m) => this.budget.available(m.name)); }
 
   /** `accept` checks a raw reply and returns the usable result, or null to try the next model.

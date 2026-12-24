@@ -9,6 +9,7 @@ import type { Knowledge } from "./knowledge.ts";
 import type { Hit, SearchIndex } from "./search.ts";
 import { allNumbersIn, plain, rawWords, sentences, stem, tokenize } from "./text.ts";
 import { fromFaq, mayQuote } from "./faq.ts";
+import { listFor } from "./list.ts";
 import { isSpoken, meant, STARTS } from "./meant.ts";
 import { findPage } from "./pages.ts";
 import { overview, overviewChunk, wantsOverview } from "./overview.ts";
@@ -133,6 +134,8 @@ async function find(question: string, last: Turn | undefined, knowledge: Knowled
   const strong = quotable.find((h) => mayQuote(question, h.chunk) && h.coverage >= CONFIDENT && answersIt(question, h.chunk, index, previous) && isSubject(question, h.chunk, index, previous));
   const quote = listed ? { chunk: listed } : confidence >= CONFIDENT ? strong : undefined;
 
+  const list = previous ? null : listFor(question, knowledge.docs);
+
   if (ai.enabled) {
     // A small site fits into one request whole. That saves the extra call for search words, and nothing can be missed.
     const whole = index.chunks.reduce((n, c) => n + passage(c).length, 0) <= SMALL_SITE;
@@ -145,7 +148,8 @@ async function find(question: string, last: Turn | undefined, knowledge: Knowled
     if (hits.length && (whole || near.length || hits[0].coverage >= WORTH_ASKING_AI || confidence < 0.5)) {
       const evidence = whole ? hits.map((h) => h.chunk) : fitting(hits.map((h) => h.chunk));
       evidence.splice(8, 0, overviewChunk(knowledge, config));
-      const write = (list: Chunk[]) => `${previous ? `Previous question, for context only: ${JSON.stringify(last!.question)}${last!.topic ? ` (answered from the page "${last!.topic}")` : ""}\n\n` : ""}Passages:\n${list.map((c, i) => `[E${i + 1}] ${passage(c)}`).join("\n\n")}\n\nVisitor's message:\n${JSON.stringify(question)}${isSpoken(question) ? "\n\nThis visitor types Hindi or Gujarati in Latin letters. Write \"answer\" in that same language and in Latin letters, not in English. Keep the quotes as they are on the page." : ""}`;
+      if (list) evidence.unshift(list);
+      const write = (list: Chunk[]) => `${previous ? `Previous question, for context only: ${JSON.stringify(last!.question)}${last!.topic ? ` (answered from the page "${last!.topic}")` : ""}\n\n` : ""}Passages:\n${list.map((c, i) => `[E${i + 1}] ${passage(c)}`).join("\n\n")}\n\nVisitor's message:\n${JSON.stringify(question)}${isSpoken(question) ? "\n\nThis visitor types Hindi or Gujarati in Latin letters. Write \"answer\" in that same language and in Latin letters, not in English. Keep the quotes as they are on the page." : ""}${list ? "\n\nIf the visitor asks which ones there are, name every one that [E1] lists and that fits the question, not only some, and do not count them. Leave out headings that are not one of them." : ""}`;
       // A plain, fully checked answer is sent at once. Anything less certain is put to a vote between different models:
       // two must agree, whether on an answer or on "the site does not say". One tired model can no longer end the search.
       const doubtful: Verified[] = [];
@@ -169,6 +173,8 @@ async function find(question: string, last: Turn | undefined, knowledge: Knowled
         return partner ? (v.hidden ? partner : v) : null;
       }, allowAi, isMessy(question, index) ? "messy" : isHard(question) ? "hard" : "answer", !quote);
       if (reply && !reply.result.answerable) return { ...unknown(), model: reply.model };
+      // One model found nothing, and the second one that has to confirm it never replied. Then it is not certain, and not remembered.
+      if (!reply && cannot === 1 && !refused && !doubtful.length && ai.several) return { ...unknown(), busy: true, text: `I don't know for sure: I didn't find that on the ${config.siteName} website, but I couldn't double-check it just now. Please ask again in a minute, or a person can help you:` };
       // The models disagree and nobody could settle it: do not guess.
       if (!reply && cannot) return unknown();
       const closest = near[0] ? links([near[0].chunk]) : [];
@@ -179,6 +185,10 @@ async function find(question: string, last: Turn | undefined, knowledge: Knowled
       if (reply) return { kind: "answer", text: reply.result.answer, sources: links(reply.result.used), how: "ai", contact: false, model: reply.model };
     }
   }
+
+  // A list question, and no AI to word it: one piece of the list would be a poor answer, the page with all of it is a good one.
+  // Not with a condition, such as "in stock under 5000": the page does not answer that.
+  if (list && list.doc >= 0 && !listed && !allNumbersIn(question).length) return { kind: "answer", text: "This page has the list:", sources: links([list]), contact: false };
 
   // No AI, or no AI answer survived the checks: quote the site itself, but only when the match is strong.
   if (!quote) {

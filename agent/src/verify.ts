@@ -1,4 +1,5 @@
 // Code checks everything an AI says before a visitor sees it. The same checks apply to every model.
+import { LIST, quotedItems } from "./list.ts";
 import type { Chunk } from "./documents.ts";
 import type { SearchIndex } from "./search.ts";
 import { allNumbersIn, plain, sentences, tokenize } from "./text.ts";
@@ -44,6 +45,8 @@ export function verify(raw: unknown, question: string, evidence: Chunk[], index:
     let words = plain(String(q?.quote ?? ""));
     // Models often copy an FAQ whole, question and answer. The question proves nothing, so only the rest has to match.
     for (const name of chunk ? [`${chunk.title} ${chunk.heading}`, chunk.heading, chunk.title].map(plain) : []) if (name && words.startsWith(`${name} `)) { words = words.slice(name.length + 1); break; }
+    const items = chunk?.id === LIST && words ? quotedItems(chunk.text, words) : null;
+    if (items) { used.add(chunk); quoted.push(...items); continue; }
     if (!chunk || !words || !` ${plain(chunk.text)} `.includes(` ${words} `)) continue;
     if (words.split(" ").length < 3 && !/\d{2}/.test(words) && !(/\b\p{Lu}{2,}/u.test(String(q.quote)) && words === plain(String(q.quote))) && words !== plain(chunk.text) && !chunk.text.split("\n").some((l) => plain(l) === words)) continue;
     used.add(chunk);
