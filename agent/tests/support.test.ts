@@ -14,6 +14,8 @@ import { toChunks, type Doc } from "../src/documents.ts";
 import { asksForPrivate } from "../src/guard.ts";
 import { parsePage } from "../src/html.ts";
 import { Knowledge } from "../src/knowledge.ts";
+import { meant } from "../src/meant.ts";
+import { SearchIndex } from "../src/search.ts";
 import { network } from "../src/limits.ts";
 import { start } from "../src/server.ts";
 import { verify } from "../src/verify.ts";
@@ -139,4 +141,39 @@ test("a large site is still quick when asked for its FAQ", async () => {
   const k = site(Array.from({ length: 12_000 }, (_, i) => page(`/p/${i}`, `Is item ${i} good?`, ["", `Item ${i} is good.`])));
   await answer("faq", [], k, config, new AiChain([]));
   const began = performance.now(); await answer("faq", [], k, config, new AiChain([])); assert.ok(performance.now() - began < 40);
+});
+
+test("a link knows the exact place on the page, and the FAQ is listed in the chat", async () => {
+  const faq = await ask("give me  faq page");
+  assert.ok(faq.sources[0].at?.endsWith("?"), "opens at the questions, not at the top"); assert.ok(faq.suggestions!.length >= 2 && faq.suggestions!.length <= 6); assert.match(faq.text, /Choose one/);
+  const own = await ask(faq.suggestions![0]); assert.equal(own.kind, "answer"); assert.equal(own.sources[0].at, faq.suggestions![0], "the answer links to its own question");
+});
+
+test("everyday questions are also searched in a website's own words", () => {
+  for (const [q, want] of [["who is your team", /founders/], ["why should i choose you", /reviews/], ["which technology do you use", /technologies/], ["website banane me kitna time lagega", /how long.*website/], ["app banwane ka kharcha", /cost.*/], ["muje aek website test karvani he, uski health check karni he", /website test.*health check/], ["mari website banavvi che", /website build/]] as const) assert.match(meant(q) ?? "", want, q);
+  assert.equal(meant("is the kulfi lamp dimmable"), null, "a clear question stays as it is");
+});
+test("an FAQ published for people and for robots is one FAQ", () => {
+  const data = (a: string) => `<script type="application/ld+json">${JSON.stringify({ "@type": "FAQPage", mainEntity: [{ "@type": "Question", name: "Which tools do you use?", acceptedAnswer: { "@type": "Answer", text: a } }] })}</script>`;
+  const page = (a: string) => parsePage(`<main>${data(a)}<h2 id="tools">Which tools do you use?</h2><p>React and Shopify.</p><p><a href="/t">Read more</a></p></main>`).sections;
+  assert.deepEqual(page("React and Shopify."), [{ heading: "Which tools do you use?", anchor: "tools", text: "React and Shopify." }]);
+  assert.match(page("Only Wix.")[0].text, /React/, "what visitors see wins"); assert.equal(page("Only Wix.").length, 1);
+  assert.equal(parsePage(data("Only Wix.")).sections.length, 1, "data without a visible copy is kept");
+});
+test("history, a guide or the general description is not an answer", () => {
+  const chunk = (id: number, heading: string, text: string) => ({ id, doc: 0, title: "About us", heading, url: "http://x/about", text });
+  const list = [chunk(0, "2018", "We start with Shopify."), chunk(1, "Apps", "Read our guide about how long an app takes to build.")], index = new SearchIndex(list);
+  const reply = (answer: string, quote: string, id = 1) => verify({ answerable: true, answer, quotes: [{ id: `E${id}`, quote }] }, "which technology do you use", list, index);
+  assert.match(String(reply("We start with Shopify.", "We start with Shopify.")), /history/);
+  assert.equal(typeof reply("In 2018 we started with Shopify.", "We start with Shopify."), "object");
+  assert.match(String(reply("You can refer to the guide about how long an app takes to build.", "how long an app takes to build", 2)), /guide/);
+});
+
+test("FAQ entries are matched by code, and a passage that only shares a word is never quoted", async () => {
+  const docs = [page("/", "Acme Studio", ["", "We build websites and stores."]),
+    page("/faq", "Frequently Asked Questions", ["Who is on your team, and who founded the company?", "Ana Bell. We are 9 people."], ["How do I start a project?", "Book a free call."], ["Which technologies do you use?", "Rust and Go."], ["How much does a website, store or app cost?", "It depends on the size."], ["Do I need an app, or is a good website enough?", "A website is usually enough."]),
+    page("/hire", "Hire people", ["One empty seat.", "The plan is bigger than the team."], ["Can we start small?", "Tell us what is slow or hard and start."]), page("/bot", "Chatbots", ["Orders", "It shows the status or starts the return."], ["Why is my website slow?", "Large images."])];
+  for (const [q, want] of [["who is your team", /Ana Bell/], ["how do i start", /free call/], ["which technology do you use", /Rust/], ["how much does a website cost", /depends/], ["do i need an app", /usually enough/]] as const) assert.match((await ask(q, docs)).text, want, q);
+  for (const q of ["who is in your team", "why should i choose you", "can i get a refund", "can you fix my slow website", "what is headless"]) { const r = await ask(q, docs); assert.ok(r.kind === "unknown" || /Ana Bell/.test(r.text), `${q}: ${r.text}`); }
+  for (const q of ["who is your team", "why should i choose you", "how do i start"]) assert.equal((await ask(q, docs.filter((d) => !d.url.endsWith("/faq")))).kind === "answer" && !/start/.test(q), false, `${q} without an FAQ is not guessed`);
 });

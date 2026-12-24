@@ -45,7 +45,7 @@ export class SearchIndex {
     }
     for (const { text, chunk } of this.questions.values()) {
       const m = meaning(text);
-      if (m) this.asked.set(m, this.asked.has(m) ? null : chunk);
+      if (m) this.asked.set(m, this.asked.has(m) && this.asked.get(m)?.text !== chunk.text ? null : chunk);
     }
     const titles = new Set(chunks.map((c) => c.title));
     this.titleTotal = titles.size;

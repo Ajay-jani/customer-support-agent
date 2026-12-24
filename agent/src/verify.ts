@@ -32,6 +32,8 @@ export function verify(raw: unknown, question: string, evidence: Chunk[], index:
 
   // "The width is not specified" is an "I don't know" dressed up as an answer. A model that corrects itself half-way has not finished.
   if (/\b(?:not|n['’]t|never) (?:\w+ )?(?:specif(?:y|ied)|stated?|mention(?:ed)?|say|list(?:ed)?|given|provided?)\b|\bno (?:information|details?|mention)\b/i.test(answer.replace(/isn['’]t|doesn['’]t|aren['’]t|don['’]t/gi, "not"))) return { answerable: false, answer: "", used: [] };
+  // "You can read our guide" sends the visitor away without the answer.
+  if (/\b(?:refer to|check(?: out)?|consult|read|see|visit) (?:the|our|this) (?:\w+ ){0,2}(?:guide|article|blog|post)\b/i.test(answer)) return "points to a guide instead of answering";
   if (/\bwait,|\bactually, (?:no|yes)\b/i.test(answer)) return "corrects itself half-way";
 
   // 1. At least one real quotation, copied word for word from the text of a passage we supplied. A page title proves nothing.
@@ -57,6 +59,9 @@ export function verify(raw: unknown, question: string, evidence: Chunk[], index:
   }
   if (!used.size) return "no genuine quotation";
   if (!quoted.length) quoted.push(...[...used].map((c) => c.text));
+  // "2018: We start with Shopify." was true then. Without the year it sounds like a fact of today.
+  const year = (c: Chunk) => c.heading.match(/^(?:in |since )?((?:19|20)\d\d)\b.{0,12}$/i)?.[1];
+  if ([...used].some((c) => year(c) && !answer.includes(year(c)!))) return "tells history as if it were true today";
   const proof = quoted.join("\n");
   const support = [...used].map(passage).join("\n");
 

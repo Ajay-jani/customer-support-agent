@@ -80,7 +80,7 @@ export class Vectors {
   }
 
   /** The closest passages. The score only ranks: it cannot tell "answers this" from "is about the same thing". */
-  async search(question: string, limit = 8): Promise<{ chunk: Chunk; score: number }[]> {
+  async search(question: string, limit = 12): Promise<{ chunk: Chunk; score: number }[]> {
     const v = await this.embed([`query: ${question}`]);
     const { matrix, chunks } = this;
     const scores = new Float32Array(chunks.length);

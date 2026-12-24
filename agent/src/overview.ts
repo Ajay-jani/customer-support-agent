@@ -8,7 +8,9 @@ import { plain, rawWords, withinDistance } from "./text.ts";
 const SITE = "(?:web ?site|site|web ?page|page|shop|store|company|business|platform|app|portal)";
 const ABOUT_SITE = [
   `^(?:please )?(?:can you )?(?:tell me |explain |show me |know )?how (?:do |does |is |to )?(?:this |the |your |ur |our )?${SITE} (?:is |does )?(?:work|works|working|use|used)$`,
-  `^how (?:do|can|should|to) (?:i |we )?(?:use|start|begin)(?: with| on| using)?(?: this| the| your)?(?: ${SITE})?$`,
+  `^how (?:do|can|should|to) (?:i |we )?use(?: this| the| your)?(?: ${SITE})?$`,
+  // "How do I start?" alone is asked by a customer who wants the first step, not a tour of the website.
+  "^how (?:do|can|should|to) (?:i |we )?(?:start|begin) (?:with|on|using) (?:this |the |your )?(?:web ?site|site|web ?page|page|app|portal|platform)$",
   `^what(?:s| is| are)? (?:this|the|your|ur|on this|on the|on your) ${SITE}(?: is)?(?: about| for| all about| do| does)?$`,
   `^what does (?:this|the|your|ur) ${SITE} (?:do|sell|offer|have)$`,
   `^what (?:all )?(?:do |can |does |did |things )?(?:you|u|ya|you guys|u guys)(?: guys| all)? (?:sell|sells|do|offer|have|make|provide)(?: here| on (?:this|the|your) ${SITE})?$`,

@@ -17,6 +17,7 @@
     "test:setup": "node tests/setup-page.ts",
     "test:databases": "node tests/databases.ts",
     "test:sites": "node --env-file-if-exists=.env tests/other-sites.ts",
+    "test:new-site": "node --env-file-if-exists=.env tests/new-site.ts",
     "test:browser": "node tests/browser.ts",
     "typecheck": "tsc"
   },

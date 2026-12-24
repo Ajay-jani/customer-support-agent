@@ -109,3 +109,13 @@ test("a doubtful answer needs a second model that reaches it from the same page;
   const canada = says("d", "Yes, we deliver to Canada, to every serviceable PIN code.", "We deliver to every serviceable PIN code in India.");
   assert.notEqual((await answer("Do you deliver to Canada?", [], k, config, new AiChain([canada, { ...canada, name: "e" }]))).how, "ai");
 });
+
+test("a new day starts when the platform says so", () => {
+  const b = new Budget(), at = (s: string) => Date.parse(s), gemma = "cloudflare:@cf/google/gemma-4-26b-a4b-it", lite = "gemini:gemini-3.1-flash-lite";
+  for (let i = 0; i < 110; i++) b.begin(gemma, at("2026-12-24T13:00:00Z"));
+  for (let i = 0; i < 500; i++) b.begin(lite, at("2026-12-24T13:00:00Z"));
+  for (let i = 0; i < 45; i++) b.begin("openrouter:x", at("2026-12-24T13:00:00Z"));
+  assert.equal(b.available(gemma, at("2026-12-24T23:59:00Z")), false); assert.equal(b.available(gemma, at("2026-12-25T00:01:00Z")), true, "midnight UTC");
+  assert.equal(b.available(lite, at("2026-12-25T07:59:00Z")), false); assert.equal(b.available(lite, at("2026-12-25T08:02:00Z")), true, "midnight in California");
+  assert.equal(b.available("openrouter:x", at("2026-12-25T08:02:00Z")), false, "unknown day: 24 hours");
+});

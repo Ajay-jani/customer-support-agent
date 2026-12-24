@@ -108,6 +108,35 @@
   const local = storage("localStorage"), session = storage("sessionStorage");
   const safeLink = (href) => { try { const u = new URL(href); return /^https?:$/.test(u.protocol) ? u.href : null; } catch { return null; } };
 
+  const small = () => matchMedia("(max-width:520px)").matches;
+  const same = (s) => s.replace(/\s+/g, " ").trim().toLowerCase();
+  /** The address, plus the words to jump to. Browsers scroll to the text after ":~:text=" by themselves; old ones ignore it. */
+  function linkTo(s) {
+    const u = new URL(s.url);
+    if (!s.at) return u.href;
+    let words = s.at.trim();
+    while (words.length > 90 && words.includes(" ")) words = words.slice(0, words.lastIndexOf(" "));
+    // An id on the whole page only leads to its top.
+    const place = /^#(main|content|root|app)?$/i.test(u.hash) ? "" : u.hash.slice(1);
+    u.hash = "";
+    return `${u.href.replace(/#$/, "")}#${place}:~:text=${encodeURIComponent(words).replace(/-/g, "%2D")}`;
+  }
+  /** The same words on the page the visitor is looking at now. */
+  function placeHere(s) {
+    const u = new URL(s.url), path = (p) => p.replace(/\/$/, "");
+    if (!s.at || u.origin !== location.origin || path(u.pathname) !== path(location.pathname) || u.search !== location.search) return null;
+    const holds = [...document.querySelectorAll("summary,h1,h2,h3,h4,h5,h6,dt,button,[role=heading]")].filter((n) => same(n.textContent) === same(s.at));
+    return holds.find((n) => n.getClientRects().length) || null;
+  }
+
+  /** Unfolds the question a visitor came for, also after the link opened another page. */
+  const unfold = (place) => { const folded = place && place.closest("details"); if (folded) folded.open = true; };
+  const awaited = session.get("support-agent-place");
+  if (awaited) {
+    session.set("support-agent-place", "");
+    try { unfold(placeHere(JSON.parse(awaited))); } catch {}
+  }
+
   function onAccent(hex) {
     const [r, g, b] = [1, 3, 5].map((i) => { const c = parseInt(hex.slice(i, i + 2), 16) / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
     return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? "#101614" : "#fff";
@@ -162,7 +191,7 @@
       if (how) node.append(el("span", { className: "how" }, how));
       node.append(el("span", {}, m.text));
       const links = (m.sources || []).filter((s) => safeLink(s.url));
-      if (links.length) node.append(el("ul", { className: "src", "aria-label": "Sources" }, ...links.map((s) => el("li", {}, el("a", { href: safeLink(s.url) }, icon("M10 14 20 4M14 4h6v6M18 14v6H4V6h6"), s.title)))));
+      if (links.length) node.append(el("ul", { className: "src", "aria-label": "Sources" }, ...links.map((s) => el("li", {}, sourceLink(s)))));
       if (m.contact) node.append(contactLinks(m.contact));
       if (m.suggestions && m.suggestions.length) node.append(chipsFor(m.suggestions));
       if (m.retry) {
@@ -180,6 +209,22 @@
       if (busy) { input.value = q; typed(); return input.focus(); }
       (touch ? log : input).focus();
       ask(q);
+    }
+    function sourceLink(s) {
+      const a = el("a", { href: linkTo(s) }, icon("M10 14 20 4M14 4h6v6M18 14v6H4V6h6"), s.title);
+      a.onclick = (e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+        const place = placeHere(s);
+        // On a phone the chat covers the whole page, so it steps aside to show what was asked for.
+        if (small()) toggle(false, false);
+        if (!place) { if (s.at) session.set("support-agent-place", JSON.stringify({ url: s.url, at: s.at })); return; }
+        e.preventDefault();
+        unfold(place);
+        if (place.tabIndex < 0) place.tabIndex = -1;
+        place.focus({ preventScroll: true });
+        place.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" });
+      };
+      return a;
     }
     const chipsFor = (list) => el("div", { className: "chips" }, ...list.map((s) => { const b = el("button", { type: "button" }, s); b.onclick = () => choose(s); return b; }));
     const hello = el("div", { className: "hello" }, el("h3", {}, "How can we help?"), el("p", {}, `Ask about ${config.about}. If the website doesn't say, I'll tell you and point you to a person.`), chipsFor(config.suggestions));

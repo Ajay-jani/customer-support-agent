@@ -3,7 +3,7 @@
 import type { Knowledge } from "./knowledge.ts";
 import { rawWords, stem, withinDistance } from "./text.ts";
 
-type Link = { title: string; url: string };
+interface Link { title: string; url: string; /** The heading or question on that page, so that the link can open right there. */ at?: string }
 interface SitePage extends Link { /** Title and address as words. */ names: string[]; questions: string[]; /** Nothing but questions: the FAQ page, whatever it is called. */ onlyQuestions: boolean; faq?: { heading: string; anchor?: string } }
 export type PageReply =
   | { found: "pages"; pages: Link[] }
@@ -130,6 +130,8 @@ function findOne(question: string, knowledge: Knowledge, siteName: string, recen
   return clear && topic.length <= 4 ? { found: "none", asked: topic.join(" ") } : null;
 }
 
+/** Questions listed in the chat when someone asks for the FAQ. */
+const SHOWN = 6;
 function faq(rest: string[], pages: SitePage[], knowledge: Knowledge): PageReply | null {
   const short = (h: string) => h.replace(/[.:]$/, "");
   const asLink = (p: SitePage): Link => ({
@@ -146,9 +148,10 @@ function faq(rest: string[], pages: SitePage[], knowledge: Knowledge): PageReply
   }
   const home = (p: SitePage) => (pathOf(p.url) === "/" ? 0 : 1);
   const page = closest(pages.filter((p) => FAQ_NAME.test(`${p.title} | ${readable(p.url)}`)))[0] ?? mostQuestions(pages.filter((p) => p.onlyQuestions))[0];
-  if (page) return { found: "faq", how: "page", pages: [asLink(page)], questions: page.questions.slice(0, 3) };
+  if (page) return { found: "faq", how: "page", pages: [asLink(page)], questions: page.questions.slice(0, SHOWN) };
   const section = mostQuestions(pages.filter((p) => p.faq)).sort((a, b) => home(a) - home(b))[0];
-  if (section) return { found: "faq", how: "section", pages: [asLink(section)], heading: short(section.faq!.heading), questions: section.questions.slice(0, 3) };
+  // The first question marks the place better than a heading such as "Questions", a word that can stand anywhere.
+  if (section) return { found: "faq", how: "section", pages: [{ ...asLink(section), ...(section.questions[0] && { at: section.questions[0] }) }], heading: short(section.faq!.heading), questions: section.questions.slice(0, SHOWN) };
   const spread = mostQuestions(pages.filter((p) => p.questions.length >= 2)).sort((a, b) => home(a) - home(b)).slice(0, 3);
   return spread.length ? { found: "faq", how: "spread", pages: spread.map(asLink), questions: spread.flatMap((p) => p.questions).slice(0, 3) } : { found: "none", asked: "FAQ" };
 }

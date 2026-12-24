@@ -37,6 +37,14 @@ export function ceiling(model: string): { minute: number; day: number } {
   return { minute: Infinity, day: Infinity };
 }
 
+/** From when calls count towards today. Google starts a new day at midnight in California and Cloudflare at midnight UTC.
+ *  For the others the last 24 hours count, which is never too many. */
+export function dayStart(model: string, now: number): number {
+  if (model.startsWith("gemini:")) return now + untilPacificMidnight(now) - DAY;
+  if (model.startsWith("cloudflare:")) return now - (now % DAY);
+  return now - DAY;
+}
+
 export class Budget {
   private db: DatabaseSync;
   private limits: (model: string) => { minute: number; day: number };
@@ -57,17 +65,17 @@ export class Budget {
     const rest = this.db.prepare("SELECT until FROM ai_rest WHERE model = ?").get(model);
     if (rest && (rest.until as number) > now) return false;
     const { minute, day } = this.limits(model);
-    return (minute === Infinity || this.since(model, now - MINUTE) < minute) && (day === Infinity || this.since(model, now - DAY) < day);
+    return (minute === Infinity || this.since(model, now - MINUTE) < minute) && (day === Infinity || this.since(model, dayStart(model, now)) < day);
   }
 
-  /** Calls in the last 24 hours, and how many are allowed. */
-  today(model: string, now = Date.now()) { return { used: this.since(model, now - DAY), limit: this.limits(model).day }; }
+  /** Calls that count towards today, and how many are allowed. */
+  today(model: string, now = Date.now()) { return { used: this.since(model, dayStart(model, now)), limit: this.limits(model).day }; }
 
   /** Milliseconds until this model may be called again. */
   readyIn(model: string, now = Date.now()): number {
     const rest = (this.db.prepare("SELECT until FROM ai_rest WHERE model = ?").get(model)?.until as number) ?? 0;
     const { minute, day } = this.limits(model);
-    if (day !== Infinity && this.since(model, now - DAY) >= day) return DAY;
+    if (day !== Infinity && this.since(model, dayStart(model, now)) >= day) return DAY;
     // The call that has to grow older than a minute before there is room for another.
     const oldest = minute === Infinity ? undefined : (this.db.prepare("SELECT at FROM ai_calls WHERE model = ? AND at > ? ORDER BY at DESC LIMIT 1 OFFSET ?").get(model, now - MINUTE, minute - 1)?.at as number | undefined);
     return Math.max(0, rest - now, oldest === undefined ? 0 : oldest + MINUTE - now);
@@ -76,7 +84,7 @@ export class Budget {
   /** True when only the per-minute limit is in the way, so a short wait helps. */
   waitable(model: string, now = Date.now()): boolean {
     const rest = this.db.prepare("SELECT until FROM ai_rest WHERE model = ?").get(model);
-    return !(rest && (rest.until as number) > now + MINUTE) && this.since(model, now - DAY) < this.limits(model).day;
+    return !(rest && (rest.until as number) > now + MINUTE) && this.since(model, dayStart(model, now)) < this.limits(model).day;
   }
 
   /** Writes the call down before it is made, so that calls made at the same moment cannot all slip under the limit. */

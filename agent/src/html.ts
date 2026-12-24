@@ -1,14 +1,16 @@
 // HTML -> headed sections of plain text. Streaming, so a hostile or deeply nested page cannot exhaust the stack.
 import { Parser } from "htmlparser2";
-import { parsePrice } from "./text.ts";
+import { parsePrice, plain } from "./text.ts";
 
 export interface Section { heading: string; anchor?: string; text: string }
+/** "data": from the part of the page written for search engines. */
+type ParsedSection = Section & { data?: true };
 export interface Page {
   title: string;
   description: string;
   canonical?: string;
   noindex: boolean;
-  sections: Section[];
+  sections: ParsedSection[];
   links: string[];
   /** The part of the page with frequently asked questions. */
   faq?: { heading: string; anchor?: string };
@@ -96,10 +98,25 @@ export function parsePage(html: string): Page {
   // Real pages nest a few dozen levels. Past the limit, keep what was read so far.
   try { parser.write(html); parser.end(); } catch (e) { if (!(e instanceof TooDeep)) throw e; }
   flush();
+  page.sections = withoutTwins(page.sections);
   page.title = tidy(page.title);
   // A shop with a small login box in a corner is still a public page.
   page.login = password && page.sections.reduce((n, s) => n + s.text.length, 0) < 600;
   return page;
+}
+
+/** Many sites publish an FAQ twice: on the page, and as data for search engines. Two copies would look like two different
+ *  answers to one question. The data is the cleaner copy, but if the two disagree, what visitors can see is right. */
+function withoutTwins(sections: ParsedSection[]): ParsedSection[] {
+  const seen = new Map(sections.filter((s) => !s.data).map((s) => [plain(s.heading), s]));
+  const drop = new Set<ParsedSection>();
+  for (const s of sections) {
+    const shown = s.data && s.heading ? seen.get(plain(s.heading)) : undefined;
+    if (!shown) continue;
+    if (shown.text.startsWith(s.text) && shown.text.length < s.text.length + 80) shown.text = s.text; // only a link such as "Read more" was added
+    drop.add(s);
+  }
+  return sections.filter((s) => !drop.has(s)).map(({ data: _, ...s }) => s);
 }
 
 const tidy = (s: string) =>
@@ -119,7 +136,7 @@ function readJsonLd(raw: string, page: Page) {
     if (type.includes("FAQPage")) {
       for (const q of [node.mainEntity].flat()) {
         const answer = q?.acceptedAnswer?.text;
-        if (typeof q?.name === "string" && typeof answer === "string") page.sections.push({ heading: q.name, text: htmlToText(answer) });
+        if (typeof q?.name === "string" && typeof answer === "string") page.sections.push({ heading: tidy(q.name), text: tidy(htmlToText(answer)), data: true });
       }
     }
     if (type.includes("Product") && typeof node.name === "string") {
