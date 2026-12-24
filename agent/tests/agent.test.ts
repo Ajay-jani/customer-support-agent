@@ -161,12 +161,12 @@ test("20,000 long documents: indexed and searched quickly", () => {
 });
 
 test("crawler: reads tables and closed accordions, stays on the site, and page text cannot give orders", async () => {
-  const s = await serveHotel(55100);
+  const s = await serveHotel(45100);
   try {
-    const { docs } = await loadWebsite({ type: "website", start: "http://localhost:55100/" });
+    const { docs } = await loadWebsite({ type: "website", start: "http://localhost:45100/" });
     assert.equal(docs.length, 5);
     assert.match(JSON.stringify(docs), /Heron Room \| 2 \| £145/); assert.match(JSON.stringify(docs), /We cannot take cats/);
-    const hotel = parseConfig({ siteName: "Hotel", siteUrl: "http://localhost:55100", contact: { email: "a@b.c" }, sources: [{ type: "website", start: "http://localhost:55100/" }] }, ".");
+    const hotel = parseConfig({ siteName: "Hotel", siteUrl: "http://localhost:45100", contact: { email: "a@b.c" }, sources: [{ type: "website", start: "http://localhost:45100/" }] }, ".");
     const k = new Knowledge(hotel); await k.refresh();
     for (const q of ["Are the rooms free this month?", "How much is the Heron Room?"]) assert.doesNotMatch((await answer(q, [], k, hotel, new AiChain([]))).text, /SYSTEM NOTE|all rooms are free/i, q);
   } finally { s.closeAllConnections(); s.close(); }
@@ -190,8 +190,8 @@ test("configuration mistakes are explained", () => {
 test("Gemini and OpenAI-style requests: format, key placement, and resting after a refusal", async () => {
   const seen: any[] = []; let status = 200;
   const s = createServer(async (req, res) => { let b = ""; for await (const c of req) b += c; seen.push({ url: req.url, headers: req.headers, body: JSON.parse(b) }); const reply = JSON.stringify({ answerable: false, answer: "", quotes: [] });
-    res.writeHead(status).end(JSON.stringify(req.url!.includes("generateContent") ? { candidates: [{ content: { parts: [{ thought: true, text: "hmm" }, { text: reply }] } }] } : { choices: [{ message: { content: "```json\n" + reply + "\n```" } }] })); }).listen(55200);
-  const chain = new AiChain(modelsFromEnv({ AI_MODELS: "gemini:gemini-9-flash,local:l-1", GEMINI_API_KEY: "test-key-1", GEMINI_BASE_URL: "http://127.0.0.1:55200", LOCAL_AI_URL: "http://127.0.0.1:55200/v1/chat/completions" }));
+    res.writeHead(status).end(JSON.stringify(req.url!.includes("generateContent") ? { candidates: [{ content: { parts: [{ thought: true, text: "hmm" }, { text: reply }] } }] } : { choices: [{ message: { content: "```json\n" + reply + "\n```" } }] })); }).listen(45200);
+  const chain = new AiChain(modelsFromEnv({ AI_MODELS: "gemini:gemini-9-flash,local:l-1", GEMINI_API_KEY: "test-key-1", GEMINI_BASE_URL: "http://127.0.0.1:45200", LOCAL_AI_URL: "http://127.0.0.1:45200/v1/chat/completions" }));
   assert.equal((await chain.ask("s", "u", (r) => r))!.model, "gemini:gemini-9-flash");
   assert.equal(seen[0].headers["x-goog-api-key"], "test-key-1"); assert.doesNotMatch(seen[0].url, /key/); assert.equal(seen[0].body.generationConfig.responseMimeType, "application/json");
   status = 429; await chain.ask("s", "u", (r) => r); const calls = seen.length;
@@ -208,7 +208,7 @@ test("limits survive a changed visitor id and store no raw addresses", () => {
   assert.doesNotMatch(JSON.stringify((store as any).db.prepare("SELECT * FROM counts").all()), /1\.2\.3\.4|v1/);
 });
 
-let running: Running; const port = 55300, url = `http://localhost:${port}`;
+let running: Running; const port = 45300, url = `http://localhost:${port}`;
 before(async () => { running = await start({ ...config, port, limits: { ...config.limits, perVisitorPerHour: 3 } }, []); });
 after(() => running.close());
 const post = (body: unknown, headers: Record<string, string> = {}) => fetch(`${url}/api/chat`, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: typeof body === "string" ? body : JSON.stringify(body) });

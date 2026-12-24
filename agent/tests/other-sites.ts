@@ -50,7 +50,7 @@ const clinic: Site = {
   config: {
     siteName: "Clearwater Dental", about: "treatments, prices, dentists and appointments", contact: { phone: "+44 20 7946 0000", url: "http://localhost:6101/contact" }, accent: "#0b5c7a",
     suggestions: ["How much is a check-up?", "When are you open?", "What if I miss my appointment?"],
-    sources: [{ type: "postgres", connection: `postgres://postgres:${PASSWORD}@127.0.0.1:56101/postgres`, collections: [
+    sources: [{ type: "postgres", connection: `postgres://postgres:${PASSWORD}@127.0.0.1:46101/postgres`, collections: [
       { table: "clinic.v_treatment", kind: "treatment", title: "{name}", url: "/treatments/{slug}", price: "single_price", currency: "£", body: ["Category: {category}", "Price: £{single_price}", "Price: £{price_from} to £{price_to}", "Length of visit: {minutes} minutes", "{info.about}", "Aftercare: {info.aftercare}"], where: { is_active: true } },
       { table: "clinic.v_dentist", title: "{name}", url: "/dentists#{slug}", body: ["{role}", "Languages: {languages}", "Works on: {days}"] },
       { table: "clinic.v_hours", title: "Opening hours", url: "/opening-hours", body: ["{hours}", "Closed on Saturday and Sunday."] },
@@ -58,7 +58,7 @@ const clinic: Site = {
     ] }],
   },
   async seed() {
-    await container(this.container, "-e", `POSTGRES_PASSWORD=${PASSWORD}`, "-p", "127.0.0.1:56101:5432", "postgres:18-alpine");
+    await container(this.container, "-e", `POSTGRES_PASSWORD=${PASSWORD}`, "-p", "127.0.0.1:46101:5432", "postgres:18-alpine");
     const { default: pg } = await import("pg");
     const db = await retry(async () => { const c = new pg.Client(this.config.sources[0].connection); await c.connect(); return c; });
     await db.query(`CREATE SCHEMA clinic;
@@ -103,7 +103,7 @@ const clinic: Site = {
 // 2. A software company. MongoDB: nested documents, lists, text from a block editor, prices in cents. A single-page app.
 const PLANS = [
   { key: "starter", name: "Starter", pricing: { monthly: { amount: 1900 }, yearly: { amount: 19000 } }, limits: { seats: 3, storage: "50 GB" }, features: ["Shared inbox", "Email support"] },
-  { key: "team", name: "Team", pricing: { monthly: { amount: 4950 }, yearly: { amount: 49500 } }, limits: { seats: 15, storage: "500 GB" }, features: ["Shared inbox", "Approval steps", "Chat support"] },
+  { key: "team", name: "Team", pricing: { monthly: { amount: 4950 }, yearly: { amount: 45600 } }, limits: { seats: 15, storage: "500 GB" }, features: ["Shared inbox", "Approval steps", "Chat support"] },
   { key: "enterprise", name: "Enterprise", pricing: { monthly: { amount: null } }, limits: { storage: "Unlimited" }, features: ["Single sign-on", "Audit log", "A named contact"] },
 ];
 const p = (...t: string[]) => ({ type: "paragraph", version: 1, children: t.map((text, i) => ({ type: "text", text, ...(i % 2 && { marks: ["bold"] }) })) }), h = (text: string) => ({ type: "heading", level: 2, children: [{ type: "text", text }] });
@@ -120,15 +120,15 @@ const software: Site = {
   config: {
     siteName: "Tallydesk", about: "plans, billing and how to use Tallydesk", contact: { email: "help@tallydesk.example" }, accent: "#c8f169",
     suggestions: ["What does the Team plan cost?", "How do I cancel?", "Is there a free trial?"],
-    sources: [{ type: "mongodb", connection: "mongodb://127.0.0.1:56102", database: "tallydesk", collections: [
+    sources: [{ type: "mongodb", connection: "mongodb://127.0.0.1:46102", database: "tallydesk", collections: [
       { collection: "plans", kind: "plan", title: "{name} plan", url: "/pricing/{key}", price: "pricing.monthly.amount/100", currency: "$", body: ["Price per month: ${pricing.monthly.amount/100}", "Price per year: ${pricing.yearly.amount/100}", "Seats: {limits.seats}", "Storage: {limits.storage}", "Includes: {features}"] },
       { collection: "articles", title: "{title}", url: "/help/{slug}", body: ["{body}"], where: { "meta.status": "live" } },
     ] }],
   },
   async seed() {
-    await container(this.container, "-p", "127.0.0.1:56102:27017", "mongo:8");
+    await container(this.container, "-p", "127.0.0.1:46102:27017", "mongo:8");
     const { MongoClient } = await import("mongodb");
-    const c = await retry(() => new MongoClient("mongodb://127.0.0.1:56102", { serverSelectionTimeoutMS: 1500 }).connect());
+    const c = await retry(() => new MongoClient("mongodb://127.0.0.1:46102", { serverSelectionTimeoutMS: 1500 }).connect());
     await c.db("tallydesk").collection("plans").insertMany(structuredClone(PLANS)); await c.db("tallydesk").collection("articles").insertMany(structuredClone(ARTICLES)); await c.close();
   },
   // Every address returns the same empty page; the browser draws the content, as React or Vue would.
@@ -166,13 +166,13 @@ const restaurant: Site = {
   config: {
     siteName: "Masala Junction", about: "our menu, timings, table booking and delivery", contact: { phone: "+91 00000 00000" }, accent: "#9c2a10",
     suggestions: ["What are your timings?", "Do you deliver?", "Which dishes are vegetarian?"],
-    sources: [{ type: "mysql", connection: `mysql://root:${PASSWORD}@127.0.0.1:56103/mj?allowPublicKeyRetrieval=true`, collections: [
+    sources: [{ type: "mysql", connection: `mysql://root:${PASSWORD}@127.0.0.1:46103/mj?allowPublicKeyRetrieval=true`, collections: [
       { table: "vw_menu", kind: "dish", title: "{itm_nm}", url: "/menu.php?item={itm_id}", price: "itm_prc", currency: "₹", body: ["Course: {cat_nm}", "Price: {itm_prc}", "{veg_yn?Vegetarian:Not vegetarian}", "{itm_dsc}"], where: { itm_sts: "A" } },
       { table: "tbl_info", title: "{inf_ttl}", url: "/info.php#{inf_cd}", body: ["{inf_txt}"] },
     ] }],
   },
   async seed() {
-    await container(this.container, "-e", `MYSQL_ROOT_PASSWORD=${PASSWORD}`, "-e", "MYSQL_DATABASE=mj", "-p", "127.0.0.1:56103:3306", "mysql:8.4");
+    await container(this.container, "-e", `MYSQL_ROOT_PASSWORD=${PASSWORD}`, "-e", "MYSQL_DATABASE=mj", "-p", "127.0.0.1:46103:3306", "mysql:8.4");
     const { createConnection } = await import("mysql2/promise");
     const db = await retry(() => createConnection({ uri: this.config.sources[0].connection, charset: "utf8mb4", multipleStatements: true }));
     await db.query(`CREATE TABLE tbl_cat (cat_cd CHAR(2), cat_nm VARCHAR(40)); INSERT INTO tbl_cat VALUES ('MN','Main course'),('ST','Starter');

@@ -9,15 +9,16 @@ import { start } from "../src/server.ts";
 import { serveHotel } from "./static-server.ts";
 
 const shots = process.env.SHOTS;
-const base = loadConfig(new URL("../examples/lampwright-sqlite.json", import.meta.url).pathname);
+const base = { ...loadConfig(new URL("../examples/lampwright-sqlite.json", import.meta.url).pathname), siteUrl: "http://localhost:3300" };
 const hotel = loadConfig(new URL("../examples/hotel-website.json", import.meta.url).pathname);
 const shop = spawn("npx", ["next", "start", "-p", "3300"], { cwd: new URL("../../demo-site", import.meta.url).pathname, stdio: "ignore", detached: true });
 const site = await serveHotel(5100);
 const strict = createServer((_q, res) => res.writeHead(200, { "content-type": "text/html", "content-security-policy": "default-src 'none'; script-src http://localhost:4000; connect-src http://localhost:4000" }).end("<h1>Strict</h1><script src='http://localhost:4000/widget.js' defer></script>")).listen(5300);
 const shared = { dataDir: ":memory:", allowedOrigins: ["http://localhost:3300", "http://localhost:5300"] };
-const agent = await start({ ...base, ...shared, port: 4000, limits: { ...base.limits, perVisitorPerHour: 8 } }, []);
+const agent = await start({ ...base, ...shared, port: 4150, limits: { ...base.limits, perVisitorPerHour: 8 } }, []);
 const agent2 = await start({ ...hotel, dataDir: ":memory:" }, []);
-const browser = await chromium.launch({ channel: "chrome" });
+// The shop asks for its agent on port 4000. Only this browser is sent to the test copy, so a real agent on 4000 keeps running.
+const browser = await chromium.launch({ channel: "chrome", args: ["--host-resolver-rules=MAP localhost:4000 127.0.0.1:4150"] });
 let failed = 0;
 const check = (ok: unknown, what: string) => { if (!ok) failed++; console.log(`${ok ? "PASS" : "FAIL"} ${what}`); };
 const focused = (p: Page) => p.evaluate(() => { const a = document.activeElement?.shadowRoot?.activeElement ?? document.activeElement; return a?.getAttribute("aria-label") || a?.id || a?.textContent?.trim() || ""; });
@@ -38,6 +39,28 @@ try {
   await p.keyboard.press("Escape"); check((await focused(p)) === "Ask a question", "keyboard: Escape closes and returns focus");
   await p.keyboard.press("Enter"); await p.keyboard.type("Do you have a showroom in Mumbai?"); await p.keyboard.press("Enter");
   await last(p).getByText("I don't know").waitFor(); check(await last(p).getByText("Contact a person").count(), "unknown answer says so and offers a person");
+  // A link to the page the visitor is already on moves there. It never loads the page again.
+  { const s = await browser.newPage({ viewport: { width: 1280, height: 500 } }); await s.goto("http://localhost:3300/policies/shipping"); await s.getByRole("button", { name: "Ask a question" }).click();
+    await s.locator("#support-agent #q").fill("Is delivery free?"); await s.keyboard.press("Enter"); const link = last(s).locator("a[href*='/policies/shipping']").first(); await link.waitFor();
+    let loads = 0; s.on("load", () => loads++); await s.evaluate(() => scrollTo(0, document.body.scrollHeight)); await link.click(); await s.waitForTimeout(700); const y = await s.evaluate(() => scrollY); await link.click(); await s.waitForTimeout(700);
+    check(loads === 0 && y === await s.evaluate(() => scrollY) && await s.locator("#support-agent .panel").isVisible(), "a link to the same page does not reload it or move back and forth");
+    const log = s.locator("#support-agent .log"); await log.evaluate((e) => { e.scrollTop = 5; }); const at = await log.evaluate((e) => e.scrollTop);
+    await s.goto("http://localhost:3300/help"); await s.locator("#support-agent .panel").waitFor(); check(await log.evaluate((e) => e.scrollTop) === at, `another page opens: the chat stays where it was (${at})`);
+    // Every frame counts, not only where it ends: a chat that glides through the whole conversation on each page is what a visitor complained about.
+    await s.evaluate(() => { const one = JSON.parse(sessionStorage.getItem("support-agent-chat")!); sessionStorage.setItem("support-agent-chat", JSON.stringify(Array(8).fill(one).flat())); });
+    await s.reload(); await s.locator("#support-agent .panel").waitFor(); await log.evaluate((e) => e.scrollTo(0, 700)); const kept = await log.evaluate((e) => Math.round(e.scrollTop));
+    await s.addInitScript(() => { const seen: number[][] = ((window as any).seen = []), look = () => { const r = document.querySelector("#support-agent")?.shadowRoot, w = r?.querySelector<HTMLElement>(".panel"); if (w && !w.hidden) seen.push([Math.round(r!.querySelector(".log")!.scrollTop), Number(getComputedStyle(w).opacity)]); requestAnimationFrame(look); }; look(); });
+    await s.goto("http://localhost:3300/lamps"); await s.locator("#support-agent .panel").waitFor(); await s.waitForTimeout(900);
+    const seen = await s.evaluate(() => (window as any).seen as number[][]); check(kept > 100 && seen.length > 20 && seen.every(([top, clear]) => top === kept && clear === 1), `another page opens: the chat neither scrolls nor fades in any of ${seen.length} frames (${kept})`);
+    // A site that opens pages by itself gets the link, and the chat then goes to the words on the new page.
+    // History.prototype: the test shop's own page system must not take part in this imitation.
+    await s.evaluate(() => { const w = window as any; w.alive = true;
+      const words = JSON.parse(sessionStorage.getItem("support-agent-chat")!).flatMap((m: any) => m.sources ?? []).find((x: any) => x.url.includes("/policies/shipping")).at;
+      addEventListener("support-agent:navigate", (e) => { e.preventDefault(); const to = (e as CustomEvent).detail.url; setTimeout(() => { History.prototype.pushState.call(history, {}, "", to); const h = document.createElement("h2"); h.textContent = words; h.id = "found"; h.style.margin = "3000px 0"; document.querySelector("main")!.replaceChildren(h); }, 150); }); });
+    await link.evaluate((a: HTMLElement) => a.click()); await s.waitForTimeout(900);
+    const now = await s.evaluate(() => ({ alive: (window as any).alive, path: location.pathname, top: document.querySelector("#found")?.getBoundingClientRect().top ?? -1 }));
+    check(now.alive && now.path === "/policies/shipping" && now.top > 0 && now.top < 500 && await s.locator("#support-agent .panel").isVisible(), `a site that changes pages without reloading keeps the chat, and lands on the words (${JSON.stringify(now)})`);
+    await s.close(); }
   await p.keyboard.type("<img src=x onerror=alert(1)>"); await p.keyboard.press("Enter"); await p.waitForTimeout(400);
   check(!(await p.locator("#support-agent .log img").count()), "typed HTML is shown as text");
   // The typing box: matching questions at once, light on every key, stop, a kept draft, a new chat.

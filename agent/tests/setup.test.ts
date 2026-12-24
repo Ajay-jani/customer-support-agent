@@ -11,7 +11,7 @@ import { asksForContact } from "../src/guard.ts";
 import { discover, nameFromTitle, siteId, toAddress } from "../src/discover.ts";
 import { start, type Running } from "../src/server.ts";
 
-const PORT = 55500, SITE = `http://localhost:${PORT}`, AGENT = 55501, agent = `http://localhost:${AGENT}`, PASSWORD = "a long test password";
+const PORT = 45500, SITE = `http://localhost:${PORT}`, AGENT = 45501, agent = `http://localhost:${AGENT}`, PASSWORD = "a long test password";
 const product = (name: string, price: string | null) => `<title>${name} | Pot & Kettle</title><main><h1>${name}</h1><p>A sturdy ${name.toLowerCase()} made by hand in our own workshop.</p></main>${price ? `<script type="application/ld+json">{"@type":"Product","name":"${name}","offers":{"price":"${price}","priceCurrency":"EUR"}}</script>` : ""}`;
 const pages: Record<string, string> = {
   "/": `<title>Welcome | Pot &amp; Kettle</title><meta property="og:site_name" content="Pot &amp; Kettle"><link rel="stylesheet" href="/s.css"><main><h1>Pots that last</h1><p>We make pots and kettles in a small workshop by the river.</p></main><a href="/contact">Contact</a><a href="/help">Help</a>`,

@@ -91,9 +91,9 @@ async function sql(kind: "postgres" | "mysql", name: string, image: string, port
 }
 
 async function mongo(reference: Knowledge) {
-  await container("agent-test-mongo", ["-p", "127.0.0.1:55017:27017", "mongo:8"]);
+  await container("agent-test-mongo", ["-p", "127.0.0.1:45017:27017", "mongo:8"]);
   const { MongoClient } = await import("mongodb");
-  const url = "mongodb://127.0.0.1:55017";
+  const url = "mongodb://127.0.0.1:45017";
   const client = await retry("mongo", () => new MongoClient(url, { serverSelectionTimeoutMS: 1500 }).connect());
   for (const [t, rows] of Object.entries(TABLES)) await client.db("shop").collection(t).insertMany(rows.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, bool(k, v)]))));
   await client.close();
@@ -103,7 +103,7 @@ async function mongo(reference: Knowledge) {
 
 /** The same rows as records of a vector database: the text in the payload, next to a vector. */
 async function vector(engine: "qdrant" | "chroma" | "weaviate" | "pinecone", image: string, port: number, inside: number, env: string[], reference: Knowledge) {
-  await container(`agent-test-${engine}`, [...env.flatMap((x) => ["-e", x]), "-p", `127.0.0.1:${port}:${inside}`, ...(engine === "pinecone" ? ["-p", "127.0.0.1:55181-55183:55181-55183"] : []), image]);
+  await container(`agent-test-${engine}`, [...env.flatMap((x) => ["-e", x]), "-p", `127.0.0.1:${port}:${inside}`, ...(engine === "pinecone" ? ["-p", "127.0.0.1:45181-45183:45181-55183"] : []), image]);
   let url = `http://127.0.0.1:${port}`;
   const call = async (method: string, path: string, body?: unknown, base = url) => { const r = await fetch(base + path, { method, headers: { "content-type": "application/json", "api-key": PASSWORD, authorization: `Bearer ${PASSWORD}`, "x-pinecone-api-version": "2025-10" }, body: body === undefined ? undefined : JSON.stringify(body) }); if (!r.ok) throw new Error(`${path} ${r.status} ${(await r.text()).slice(0, 200)}`); return r.json().catch(() => ({})) as any; };
   const uuid = (i: number) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`, vectorOf = (i: number) => [1, i / 100, 0.5, 0.25];
@@ -131,8 +131,8 @@ async function api(reference: Knowledge) {
     if (req.headers.authorization !== "Bearer test-only" || !rows) return void res.writeHead(403).end();
     const offset = Number(u.searchParams.get("offset")), limit = Number(u.searchParams.get("limit"));
     res.end(JSON.stringify({ data: rows.slice(offset, offset + Math.min(limit, 3)) }));
-  }).listen(55080);
-  const list = collections(1).map(({ table, ...c }: any) => ({ type: "json", from: `http://127.0.0.1:55080/${table}`, list: "data", headers: { authorization: "Bearer test-only" }, paging: { offset: "offset", limit: "limit", size: 3 }, ...c }));
+  }).listen(45080);
+  const list = collections(1).map(({ table, ...c }: any) => ({ type: "json", from: `http://127.0.0.1:45080/${table}`, list: "data", headers: { authorization: "Bearer test-only" }, paging: { offset: "offset", limit: "limit", size: 3 }, ...c }));
   same("rest api", await ask("rest api", list), reference);
   server.close();
 }
@@ -184,14 +184,14 @@ const args = process.argv.slice(2), only = args.filter((a) => !a.startsWith("--"
 const reference = new Knowledge(loadConfig(new URL("../examples/lampwright-sqlite.json", import.meta.url).pathname));
 await reference.refresh();
 const jobs: Record<string, () => Promise<unknown>> = {
-  postgres: () => sql("postgres", "agent-test-postgres", "postgres:18-alpine", 55432, reference),
-  pgvector: () => sql("postgres", "agent-test-pgvector", "pgvector/pgvector:pg18", 55433, reference),
-  qdrant: () => vector("qdrant", "qdrant/qdrant", 55333, 6333, [`QDRANT__SERVICE__API_KEY=${PASSWORD}`], reference),
-  chroma: () => vector("chroma", "chromadb/chroma", 55334, 8000, [], reference),
-  weaviate: () => vector("weaviate", "semitechnologies/weaviate", 55335, 8080, ["AUTHENTICATION_APIKEY_ENABLED=true", `AUTHENTICATION_APIKEY_ALLOWED_KEYS=${PASSWORD}`, "AUTHENTICATION_APIKEY_USERS=test", "PERSISTENCE_DATA_PATH=/tmp/w", "DEFAULT_VECTORIZER_MODULE=none", "CLUSTER_HOSTNAME=node1"], reference),
-  pinecone: () => vector("pinecone", "ghcr.io/pinecone-io/pinecone-local", 55180, 55180, ["PORT=55180", "PINECONE_HOST=localhost"], reference),
-  mysql: () => sql("mysql", "agent-test-mysql", "mysql:8.4", 55306, reference),
-  mariadb: () => sql("mysql", "agent-test-mariadb", "mariadb:lts", 55307, reference),
+  postgres: () => sql("postgres", "agent-test-postgres", "postgres:18-alpine", 45432, reference),
+  pgvector: () => sql("postgres", "agent-test-pgvector", "pgvector/pgvector:pg18", 45433, reference),
+  qdrant: () => vector("qdrant", "qdrant/qdrant", 45333, 6333, [`QDRANT__SERVICE__API_KEY=${PASSWORD}`], reference),
+  chroma: () => vector("chroma", "chromadb/chroma", 45334, 8000, [], reference),
+  weaviate: () => vector("weaviate", "semitechnologies/weaviate", 45335, 8080, ["AUTHENTICATION_APIKEY_ENABLED=true", `AUTHENTICATION_APIKEY_ALLOWED_KEYS=${PASSWORD}`, "AUTHENTICATION_APIKEY_USERS=test", "PERSISTENCE_DATA_PATH=/tmp/w", "DEFAULT_VECTORIZER_MODULE=none", "CLUSTER_HOSTNAME=node1"], reference),
+  pinecone: () => vector("pinecone", "ghcr.io/pinecone-io/pinecone-local", 45180, 45180, ["PORT=45180", "PINECONE_HOST=localhost"], reference),
+  mysql: () => sql("mysql", "agent-test-mysql", "mysql:8.4", 45306, reference),
+  mariadb: () => sql("mysql", "agent-test-mariadb", "mariadb:lts", 45307, reference),
   mongodb: () => mongo(reference), api: () => api(reference), wordpress,
 };
 await Promise.all(Object.entries(jobs).filter(([n]) => !only.length || only.includes(n)).map(([n, job]) => job().catch((e) => { process.exitCode = 1; console.log(`FAIL ${n}: ${e.message.slice(0, 1200)}`); })));

@@ -90,8 +90,8 @@ test("H6 yes/no columns in every common form; anything else is unknown, never 'i
 test("H7 a page that fails during a refresh keeps its old copy, and a partial site is not compared", async () => {
   let broken = ""; const logs: string[] = [];
   const page = (n: string, price: number) => `<title>Cup ${n}</title><h1>Cup ${n}</h1><p>A cup for tea and for coffee, made of clay.</p><script type="application/ld+json">{"@type":"Product","name":"Cup ${n}","offers":{"price":"${price}","priceCurrency":"EUR"}}</script><a href="/a">a</a><a href="/b">b</a>`;
-  const s = createServer((req, res) => { res.setHeader("content-type", "text/html"); if (req.url === broken) return void res.writeHead(503).end(); if (req.url === "/a" || req.url === "/") return void res.end(page("a", 10)); if (req.url === "/b") return void res.end(page("b", 50)); res.writeHead(404).end(); }).listen(55400);
-  const make = () => parseConfig({ siteName: "Cups", siteUrl: "http://localhost:55400", contact: { email: "a@b.c" }, sources: [{ type: "website", start: "http://localhost:55400/b", kind: "cup" }] }, ".");
+  const s = createServer((req, res) => { res.setHeader("content-type", "text/html"); if (req.url === broken) return void res.writeHead(503).end(); if (req.url === "/a" || req.url === "/") return void res.end(page("a", 10)); if (req.url === "/b") return void res.end(page("b", 50)); res.writeHead(404).end(); }).listen(45400);
+  const make = () => parseConfig({ siteName: "Cups", siteUrl: "http://localhost:45400", contact: { email: "a@b.c" }, sources: [{ type: "website", start: "http://localhost:45400/b", kind: "cup" }] }, ".");
   try {
     const c = make(), good = new Knowledge(c); await good.refresh(); broken = "/a"; await good.refresh((l) => logs.push(l));
     assert.match((await answer("What is your cheapest cup?", [], good, c, new AiChain([]))).text, /Cup a: EUR 10/); assert.match(logs.join(), /could not be opened/);

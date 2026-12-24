@@ -74,9 +74,9 @@
   @media(max-width:520px){.panel{inset:0;width:100%;height:var(--vh,100dvh);top:var(--vt,0);bottom:auto;border-radius:0}header{padding-top:max(12px,env(safe-area-inset-top))}.note{padding-bottom:max(12px,env(safe-area-inset-bottom))}}
   @media(max-height:480px){.note{display:none}form{padding-bottom:10px}.hello p{display:none}}
   @media(prefers-reduced-motion:no-preference){
-    .log{scroll-behavior:smooth}
-    .panel{animation:in .2s cubic-bezier(.2,.8,.3,1)}@keyframes in{from{opacity:0;transform:translateY(14px) scale(.97)}}
-    .me{animation:up .18s ease-out}@keyframes up{from{opacity:0;transform:translateY(8px)}}
+    /* Only what the visitor just did may move: opening the chat, or sending a question. Never the chat on a new page. */
+    .panel.opening{animation:in .2s cubic-bezier(.2,.8,.3,1)}@keyframes in{from{opacity:0;transform:translateY(14px) scale(.97)}}
+    .me.new{animation:up .18s ease-out}@keyframes up{from{opacity:0;transform:translateY(8px)}}
     /* A finished answer is uncovered from top to bottom, so it reads as if it were being written. */
     .fresh{mask:linear-gradient(#000 60%,#0000) 0 0/100% 300% no-repeat;animation:show .6s ease-out}@keyframes show{from{mask-position:0 100%}}
     .wait span:first-child{background:linear-gradient(90deg,var(--soft) 35%,var(--line) 50%,var(--soft) 65%) 0 0/300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:glow 1.6s linear infinite}@keyframes glow{from{background-position:100% 0}to{background-position:0 0}}
@@ -108,6 +108,7 @@
   const local = storage("localStorage"), session = storage("sessionStorage");
   const safeLink = (href) => { try { const u = new URL(href); return /^https?:$/.test(u.protocol) ? u.href : null; } catch { return null; } };
 
+  const calm = () => matchMedia("(prefers-reduced-motion:reduce)").matches;
   const small = () => matchMedia("(max-width:520px)").matches;
   const same = (s) => s.replace(/\s+/g, " ").trim().toLowerCase();
   /** The address, plus the words to jump to. Browsers scroll to the text after ":~:text=" by themselves; old ones ignore it. */
@@ -121,10 +122,11 @@
     u.hash = "";
     return `${u.href.replace(/#$/, "")}#${place}:~:text=${encodeURIComponent(words).replace(/-/g, "%2D")}`;
   }
+  /** Does this link lead to the page the visitor is already on? */
+  const isHere = (s) => { const u = new URL(s.url), path = (p) => p.replace(/\/$/, ""); return u.origin === location.origin && path(u.pathname) === path(location.pathname) && u.search === location.search; };
   /** The same words on the page the visitor is looking at now. */
   function placeHere(s) {
-    const u = new URL(s.url), path = (p) => p.replace(/\/$/, "");
-    if (!s.at || u.origin !== location.origin || path(u.pathname) !== path(location.pathname) || u.search !== location.search) return null;
+    if (!s.at || !isHere(s)) return null;
     const holds = [...document.querySelectorAll("summary,h1,h2,h3,h4,h5,h6,dt,button,[role=heading]")].filter((n) => same(n.textContent) === same(s.at));
     return holds.find((n) => n.getClientRects().length) || null;
   }
@@ -147,6 +149,7 @@
     if (!visitor) local.set("support-agent-visitor", (visitor = Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) => n.toString(16).padStart(2, "0")).join("")));
     let transcript = [];
     try { transcript = JSON.parse(session.get(`support-agent-chat${query}`)) || []; } catch {}
+    let latest = null; // the question sent just now
     let busy = null, fresh = false; // busy: the request being answered. fresh: forget the earlier questions.
 
     const host = el("div", { id: "support-agent" });
@@ -184,8 +187,11 @@
       c.whatsapp ? el("a", { href: `https://wa.me/${c.whatsapp.replace(/\D/g, "")}`, target: "_blank", rel: "noopener" }, "WhatsApp") : null,
       c.phone ? el("a", { href: `tel:${c.phone.replace(/[^\d+]/g, "")}` }, c.phone) : null);
 
+    /** Glides inside the conversation. Only for a question sent or an answer received just now. */
+    const moveTo = (top) => log.scrollTo({ top, behavior: calm() ? "instant" : "smooth" });
+
     function draw(m) {
-      if (m.me) return void log.append(el("div", { className: "msg me" }, el("span", { className: "sr" }, "You: "), m.text));
+      if (m.me) return void log.append(el("div", { className: m === latest ? "msg me new" : "msg me" }, el("span", { className: "sr" }, "You: "), m.text));
       const node = el("div", { className: "msg bot" });
       const how = { quote: "Quoted from the website", calculated: "Worked out from the listed prices" }[m.how];
       if (how) node.append(el("span", { className: "how" }, how));
@@ -210,6 +216,24 @@
       (touch ? log : input).focus();
       ask(q);
     }
+    // Gliding is pleasant over a short way. Over a whole page it only makes people dizzy.
+    const glide = (way) => (calm() || Math.abs(way) > innerHeight * 1.5 ? "instant" : "smooth");
+    /** Brings the words a visitor came for into view and marks them for a moment. */
+    function show(place, behavior) {
+      unfold(place);
+      if (place.tabIndex < 0) place.tabIndex = -1;
+      place.focus({ preventScroll: true });
+      place.scrollIntoView({ block: "center", behavior });
+      place.animate([{ backgroundColor: `${config.accent}66` }, { backgroundColor: `${config.accent}66`, offset: 0.6 }, { backgroundColor: `${config.accent}00` }], 2200);
+    }
+    /** The site is opening the page itself: go to the words as soon as they are there, before the visitor sees the top of the page. */
+    let arriving = null;
+    function arrive(s) {
+      if (arriving) arriving.disconnect();
+      const watch = (arriving = new MutationObserver(() => { const place = placeHere(s); if (place) { watch.disconnect(); show(place, "instant"); } }));
+      watch.observe(document.body, { childList: true, subtree: true });
+      setTimeout(() => watch.disconnect(), 5000);
+    }
     function sourceLink(s) {
       const a = el("a", { href: linkTo(s) }, icon("M10 14 20 4M14 4h6v6M18 14v6H4V6h6"), s.title);
       a.onclick = (e) => {
@@ -217,12 +241,26 @@
         const place = placeHere(s);
         // On a phone the chat covers the whole page, so it steps aside to show what was asked for.
         if (small()) toggle(false, false);
-        if (!place) { if (s.at) session.set("support-agent-place", JSON.stringify({ url: s.url, at: s.at })); return; }
+        if (!place) {
+          if (!isHere(s)) {
+            // A site that changes pages without reloading (Next.js, React, Vue) can open the link itself. Then the chat never leaves the screen.
+            const u = new URL(s.url);
+            if (u.origin === location.origin && !dispatchEvent(new CustomEvent("support-agent:navigate", { cancelable: true, detail: { url: u.pathname + u.search + u.hash } }))) {
+              e.preventDefault();
+              return void (s.at && arrive(s));
+            }
+            if (s.at) session.set("support-agent-place", JSON.stringify({ url: s.url, at: s.at }));
+            return;
+          }
+          // Already on this page: opening it again would only reload everything and throw the visitor to the top.
+          e.preventDefault();
+          const part = new URL(s.url).hash.length > 1 && document.getElementById(decodeURIComponent(new URL(s.url).hash.slice(1)));
+          const way = part ? part.getBoundingClientRect().top : -scrollY;
+          if (part) part.scrollIntoView({ block: "start", behavior: glide(way) }); else scrollTo({ top: 0, behavior: glide(way) });
+          return;
+        }
         e.preventDefault();
-        unfold(place);
-        if (place.tabIndex < 0) place.tabIndex = -1;
-        place.focus({ preventScroll: true });
-        place.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" });
+        show(place, glide(place.getBoundingClientRect().top - innerHeight / 2));
       };
       return a;
     }
@@ -248,11 +286,11 @@
       const slow = setTimeout(() => request.abort("slow"), 45000);
       hint("");
       buttons();
-      if (!repeat) { if (!transcript.length) log.replaceChildren(); transcript.push(mine); draw(mine); save(); again.hidden = false; }
+      if (!repeat) { if (!transcript.length) log.replaceChildren(); transcript.push(mine); latest = mine; draw(mine); latest = null; save(); again.hidden = false; }
       const words = el("span", {}, "Reading the website"), wait = el("div", { className: "wait" }, words);
       const later = setTimeout(() => { words.textContent = "Checking the answer"; }, 4500);
       log.append(wait);
-      log.scrollTop = log.scrollHeight;
+      moveTo(log.scrollHeight);
       let reply;
       try {
         const res = await fetch(`${api}/api/chat${query}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ message: text, visitor, fresh }), signal: request.signal });
@@ -273,7 +311,7 @@
         const node = draw(reply);
         node.classList.add("fresh");
         // Show the start of a long reply, not its end.
-        log.scrollTop = Math.max(0, node.offsetTop - log.offsetTop - 70);
+        moveTo(Math.max(0, node.offsetTop - log.offsetTop - 70));
       } else {
         // Stopped: the question goes back into the box, ready to be changed.
         transcript = transcript.filter((m) => m !== mine);
@@ -299,6 +337,7 @@
     }
 
     function toggle(open, focus = true) {
+      panel.classList.toggle("opening", open && focus);
       panel.hidden = !open;
       // Full screen on a phone: tell screen readers that the page behind is out of reach.
       if (matchMedia("(max-width:520px)").matches) panel.setAttribute("aria-modal", "true"); else panel.removeAttribute("aria-modal");
@@ -365,10 +404,29 @@
     redraw();
     input.value = session.get(`support-agent-draft${query}`) || "";
     typed();
-    if ("open" in script.dataset || (session.get("support-agent-open") && innerWidth > 520)) toggle(true, false);
+    if ("open" in script.dataset || (session.get("support-agent-open") && innerWidth > 520)) {
+      // Another page of the site opened: the chat stands exactly as the visitor left it. Only the website moves.
+      const left = session.get("support-agent-scroll");
+      toggle(true, false);
+      if (left) log.scrollTop = Number(left);
+    }
+    addEventListener("pagehide", () => session.set("support-agent-scroll", panel.hidden ? "" : String(Math.round(log.scrollTop))));
   }
 
-  const load = () => fetch(`${api}/api/config${query}`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`status ${r.status}`)))).then(mount)
-    .catch((e) => console.warn(`Support chat could not start (${e.message}). Check that the agent is running and that this website was added on its setup page.`));
+  // The settings are kept for the visit, so on the next page the chat stands there at once instead of coming in late.
+  // Not on the setup page ("?site="), where a change must show immediately.
+  const KEPT = "support-agent-config";
+  const load = () => {
+    let kept = null;
+    try { kept = query ? null : JSON.parse(session.get(KEPT)); } catch {}
+    if (kept) mount(kept);
+    return fetch(`${api}/api/config${query}`).then((r) => (r.ok ? r.json() : Promise.reject(Object.assign(new Error(`status ${r.status}`), { refused: r.status === 403 }))))
+      .then((config) => { if (!query) session.set(KEPT, JSON.stringify(config)); if (!kept) mount(config); })
+      .catch((e) => {
+        // The website was removed from the agent: the chat goes too. A short loss of connection changes nothing.
+        if (kept && e.refused) { session.set(KEPT, ""); document.getElementById("support-agent")?.remove(); }
+        throw e;
+      }).catch((e) => console.warn(`Support chat could not start (${e.message}). Check that the agent is running and that this website was added on its setup page.`));
+  };
   document.body ? load() : addEventListener("DOMContentLoaded", load);
 })();
