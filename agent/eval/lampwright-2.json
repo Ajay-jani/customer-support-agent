@@ -1,0 +1,22 @@
+{"questions":[
+ {"q":"what do you charge for delivery on a small order","expect":"answer","must":["120"],"url":"/policies/shipping"},
+ {"q":"when will i get my refund","expect":"answer","must":["7 working"],"url":"/policies/returns"},
+ {"q":"Can I return the Rangoli if I don't like it?","expect":"answer","must":["cannot|can.t|not"],"url":"/policies/returns"},
+ {"q":"is water damage covered","expect":"answer","must":["not"],"url":"/policies/warranty"},
+ {"q":"do you accept UPI","expect":"answer","must":["UPI"],"url":"/policies/payments"},
+ {"q":"What are your opening hours?","expect":"answer","must":["10 ?am"],"url":"/contact"},
+ {"q":"are you open on sunday","expect":"answer","must":["closed"],"url":"/contact"},
+ {"q":"I need a GST invoice","expect":"answer","must":["GSTIN"],"url":"/policies/payments"},
+ {"q":"Is the Tripod Floor Lamp in stock?","expect":"answer","must":["out of stock|not (currently )?in stock"],"url":"/lamps/tripod-floor-lamp"},
+ {"q":"how long does the kulfi battery last","expect":"answer","must":["20"],"url":"/lamps/kulfi-night-light"},
+ {"q":"can the signal wall light be dimmed","expect":"answer","must":["not"],"url":"/lamps/signal-wall-light"},
+ {"q":"what is the most expensive lamp","expect":"answer","must":["Tripod","12,?500"],"url":"/lamps/tripod-floor-lamp"},
+ {"q":"Do you do gift wrapping?","expect":"answer","must":["100"],"url":"gift-wrap"},
+ {"q":"where is my parcel","expect":"answer","must":["track"],"url":"/policies/shipping"},
+ {"q":"discount for interior designers?","expect":"answer","must":["15"],"url":"trade"},
+ {"q":"Do you sell gift cards?","expect":"unknown"},
+ {"q":"Do you do installation at home?","expect":"unknown"},
+ {"q":"Can I pay in instalments?","expect":"unknown"},
+ {"q":"Who founded Lampwright?","expect":"unknown"},
+ {"q":"Do your lamps work with Alexa?","expect":"unknown"}
+]}

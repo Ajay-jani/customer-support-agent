@@ -1,0 +1,22 @@
+{
+  "siteName": "Your shop",
+  "siteUrl": "https://shop.example",
+  "about": "our products, delivery and returns",
+  "contact": { "email": "help@shop.example", "phone": "+91 00000 00000", "url": "https://shop.example/contact" },
+  "allowedOrigins": ["https://shop.example", "https://www.shop.example"],
+  "limits": { "perVisitorPerHour": 20, "perAddressPerHour": 60, "aiPerDay": 500, "aiPerAddressPerDay": 60, "maxCharacters": 500 },
+  "refreshMinutes": 15,
+  "trustProxy": false,
+  "sources": [
+    { "type": "postgres", "connection": "env:DATABASE_URL",
+      "collections": [{ "table": "public.products", "kind": "shoe", "title": "{name}", "url": "/products/{slug}", "price": "price", "currency": "₹", "body": ["Price: ₹{price}", "{in_stock?In stock:Out of stock}", "{description}"], "where": { "published": true } }] },
+    { "type": "mysql", "connection": "env:MYSQL_URL",
+      "collections": [{ "table": "faqs", "title": "{question}", "url": "/faq#{slug}", "body": ["{answer}"] }] },
+    { "type": "mongodb", "connection": "env:MONGODB_URL", "database": "shop",
+      "collections": [{ "collection": "policies", "title": "{title}", "url": "/policies/{slug}", "body": ["{content.html}"] }] },
+    { "type": "json", "from": "https://cms.shop.example/items/faqs", "list": "data", "headers": { "authorization": "env:CMS_AUTH_HEADER" },
+      "paging": { "offset": "offset", "limit": "limit", "size": 100 }, "title": "{question}", "url": "/faq#{slug}", "body": ["{answer}"], "where": { "status": "published" } },
+    { "type": "wordpress", "url": "https://shop.example", "products": true, "kind": "shoe" },
+    { "type": "website", "start": "https://shop.example", "maxPages": 200, "exclude": ["/blog"] }
+  ]
+}

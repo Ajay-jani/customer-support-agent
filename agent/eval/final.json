@@ -1,0 +1,22 @@
+{"questions":[
+{"q":"My neighbour swears by you lot. Give me the short version of what's on offer and why I'd choose you.","expect":"answer","must":["lamp|light|lantern"]},
+{"q":"Is there anything here for someone who doesn't need a ceiling light but wants something to brighten a corner?","expect":"answer","must":["tripod|floor|tiffin|desk|kulfi|veranda|lantern|signal|clip|reading"]},
+{"q":"How is this website organised, what will I find on it?","expect":"answer","must":["lamp|light|product|polic|deliver|shipping|return|warrant|contact|faq"]},
+{"q":"One Tiffin Desk Lamp and one Signal Wall Light together, do I stay under 10,000 and what's the sum?","expect":"answer","must":["8,?100(?!\\d)"]},
+{"q":"Please price up a single Kulfi, gift wrapped and sent to my aunt in Pune. Everything included, what will it be?","expect":"answer","must":["1,?670(?!\\d)"]},
+{"q":"I'm an interior designer ordering 10 Signal Wall Lights for a hotel corridor. After the trade reduction, what is the total?","expect":"answer","must":["27,?200(?!\\d)"]},
+{"q":"I've had my Veranda Lantern for 18 months and the battery has died on its own. Am I still inside the cover period?","expect":"answer","must":["\\b(2|two)[ -]?years?|24 months","\\byes\\b|covered|within|inside|still|under warranty"]},
+{"q":"wal lite can i jst plug it in the soket myslf or need sum1 to do it","expect":"answer","must":["electrician|hard-? ?wired"]},
+{"q":"wats the hite of tht tiffin 1 my shelf gap is smal","expect":"answer","must":["\\b42(?!\\d)"]},
+{"q":"tripod wala lamp abhi mil jayega kya ya khatam ho gya","expect":"answer","must":["out of stock|sold out|unavailable|\\bnot\\b|n['’]t\\b|\\bno\\b|\\bnahi|khatam|khatm"]},
+{"q":"compny k naam pe gst wala bill chahiye ordr krte time kya krna h","expect":"answer","must":["check-? ?out"]},
+{"q":"rangolli 5 shade wala thing no prise showin y?? how do i get 1","expect":"answer","must":["quote|made[- ]to[- ]order|e-?mail|care@|write to|contact"]},
+{"q":"What sort of lead do I need to top up the bedside lamp when it runs flat?","expect":"answer","must":["usb"]},
+{"q":"My ceiling is quite low. Is the flex on the Godown a fixed length or can it be cut down?","expect":"answer","must":["shorten|shorter|\\bcut\\b|trim|adjust"]},
+{"q":"Years from now, when the light inside the Veranda Lantern finally gives up, is the whole thing scrap?","expect":"answer","must":["workshop|replaceable|replaced?\\b"]},
+{"q":"You said the parcel was collected but no message with the link ever reached me. Where should I look?","expect":"answer","must":["spam|junk"]},
+{"q":"How heavy is the Rangoli Cluster Pendant? My ceiling hook is only rated for a few kilos.","expect":"unknown"},
+{"q":"If I sell my lamp to a friend, does the five-year warranty pass to them?","expect":"unknown"},
+{"q":"Which courier company brings the parcels?","expect":"unknown"},
+{"q":"Does the Kulfi have a timer so it turns itself off after my son falls asleep?","expect":"unknown"}
+]}

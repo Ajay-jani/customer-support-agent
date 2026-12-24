@@ -1,0 +1,22 @@
+{"questions":[
+ {"q":"What time can I check in?","expect":"answer","must":["3 ?pm"],"url":"/stay"},
+ {"q":"when do we have to leave the room by","expect":"answer","must":["11 ?am"],"url":"/stay"},
+ {"q":"Is breakfast included?","expect":"answer","must":["included"],"url":"/dining"},
+ {"q":"can i bring my dog","expect":"answer","must":["Reed","15"],"url":"/stay"},
+ {"q":"Do you have parking?","expect":"answer","must":["free"],"url":"/stay"},
+ {"q":"How much is the Heron Room per night?","expect":"answer","must":["145"],"url":"/rooms"},
+ {"q":"what happens if I cancel 3 days before","expect":"answer","must":["first night|7 days"],"url":"/booking"},
+ {"q":"is there wifi","expect":"answer","must":["free|yes"],"url":"/rooms"},
+ {"q":"Do you do vegan food?","expect":"answer","must":["vegan"],"url":"/dining"},
+ {"q":"how much deposit do you take","expect":"answer","must":["25"],"url":"/booking"},
+ {"q":"Can I charge my electric car?","expect":"answer","must":["8"],"url":"/stay"},
+ {"q":"Which room is best for a wheelchair user?","expect":"answer","must":["Reed"],"url":"/rooms"},
+ {"q":"Can I smoke in my room?","expect":"answer","must":["not"],"url":"/stay"},
+ {"q":"do kids stay free","expect":"answer","must":["12"],"url":"/booking"},
+ {"q":"What if my train gets in at 11pm?","expect":"answer","must":["key"],"url":"/stay"},
+ {"q":"Is there a swimming pool?","expect":"unknown"},
+ {"q":"How far are you from the airport?","expect":"unknown"},
+ {"q":"Do you host weddings?","expect":"unknown"},
+ {"q":"What's the wifi password?","expect":"unknown"},
+ {"q":"Do you take American Express?","expect":"unknown"}
+]}

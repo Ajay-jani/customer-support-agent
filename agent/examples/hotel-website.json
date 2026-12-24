@@ -1,0 +1,11 @@
+{
+  "siteName": "Saltmarsh House",
+  "siteUrl": "http://localhost:5100",
+  "about": "rooms, dining and your stay",
+  "contact": { "email": "desk@saltmarsh.example" },
+  "allowedOrigins": ["http://localhost:5100"],
+  "accent": "#7a3e2b",
+  "port": 4100,
+  "suggestions": ["What time is check-in?", "Can I bring my dog?"],
+  "sources": [{ "type": "website", "start": "http://localhost:5100/" }]
+}

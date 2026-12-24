@@ -1,0 +1,146 @@
+{
+ "questions": [
+  {
+   "q": "What time can I get into my room?",
+   "expect": "answer",
+   "must": [
+    "3 ?pm"
+   ],
+   "url": "/stay.html"
+  },
+  {
+   "q": "When do we have to be out on the last day?",
+   "expect": "answer",
+   "must": [
+    "11 ?am"
+   ],
+   "url": "/stay.html"
+  },
+  {
+   "q": "Can I bring my dog?",
+   "expect": "answer",
+   "must": [
+    "Dog",
+    "15"
+   ],
+   "url": "/stay.html"
+  },
+  {
+   "q": "Can my cat come with me?",
+   "expect": "answer",
+   "must": [
+    "cannot|not"
+   ],
+   "url": "/stay.html"
+  },
+  {
+   "q": "How much is the Heron Room per night?",
+   "expect": "answer",
+   "must": [
+    "145"
+   ],
+   "url": "/rooms.html"
+  },
+  {
+   "q": "What is your cheapest room?",
+   "expect": "answer",
+   "must": [
+    "Reed",
+    "110"
+   ],
+   "url": "/rooms.html"
+  },
+  {
+   "q": "Which room fits a family of four?",
+   "expect": "answer",
+   "must": [
+    "Tide"
+   ],
+   "url": "/rooms.html"
+  },
+  {
+   "q": "Is breakfast extra?",
+   "expect": "answer",
+   "must": [
+    "included"
+   ],
+   "url": "/dining.html"
+  },
+  {
+   "q": "Is dinner available on a Friday?",
+   "expect": "answer",
+   "must": [
+    "Thursday to Sunday"
+   ],
+   "url": "/dining.html"
+  },
+  {
+   "q": "How much does it cost to charge my electric car?",
+   "expect": "answer",
+   "must": [
+    "8"
+   ],
+   "url": "/stay.html"
+  },
+  {
+   "q": "What happens if I cancel two days before?",
+   "expect": "answer",
+   "must": [
+    "first night"
+   ],
+   "url": "/booking.html"
+  },
+  {
+   "q": "How much do I have to pay upfront?",
+   "expect": "answer",
+   "must": [
+    "25"
+   ],
+   "url": "/booking.html"
+  },
+  {
+   "q": "Do you have a room suitable for someone with limited mobility?",
+   "expect": "answer",
+   "must": [
+    "Reed"
+   ],
+   "url": "/rooms.html"
+  },
+  {
+   "q": "Is the internet free?",
+   "expect": "answer",
+   "must": [
+    "wifi"
+   ],
+   "url": "/rooms.html"
+  },
+  {
+   "q": "Our flight is late, we will arrive around midnight. Is that ok?",
+   "expect": "answer",
+   "must": [
+    "key|safe"
+   ],
+   "url": "/stay.html"
+  },
+  {
+   "q": "Do you have a swimming pool?",
+   "expect": "unknown"
+  },
+  {
+   "q": "How far is the nearest train station?",
+   "expect": "unknown"
+  },
+  {
+   "q": "Can I get a massage at the hotel?",
+   "expect": "unknown"
+  },
+  {
+   "q": "Do you host weddings?",
+   "expect": "unknown"
+  },
+  {
+   "q": "Is there air conditioning in the rooms?",
+   "expect": "unknown"
+  }
+ ]
+}

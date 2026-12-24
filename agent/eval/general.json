@@ -1,0 +1,22 @@
+{"questions":[
+{"q":"Hello, a friend sent me this link with no explanation. What is this place?","expect":"answer","must":["lamp|light|lantern"]},
+{"q":"wat all things u ppl are seling here","expect":"answer","must":["lamp|light|pendant|lantern"]},
+{"q":"so what sort of stuff am I allowed to ask you in this little box?","expect":"answer","must":["lamp|light|product|deliver|shipping|return|refund|warrant|order|payment|polic"]},
+{"q":"who r u peoples, is it a big factry or small worksop or jst a reseler","expect":"answer","must":["lamp|light|workshop"]},
+{"q":"Never bought a lamp online before and I'm a bit lost. Where should I begin?","expect":"answer","must":["lamp|light|pendant|lantern"]},
+{"q":"bhai ye website kis cheez ki hai, yaha kya kya milta hai?","expect":"answer","must":["lamp|light|lantern|लैंप|लाइट"]},
+{"q":"can u giv me quick over view of ur difrent types, i dont no the names","expect":"answer","must":["pendant|floor|desk|wall|night ?light|kulfi|tiffin|godown|signal|tripod|veranda|rangoli|lantern"]},
+{"q":"If I take three of the clip-on reading lights, what does the whole lot come to?","expect":"answer","must":["5,?700(?!\\d)"]},
+{"q":"Two Kulfi night lights sent to my house, what is the full amount I pay including getting them here?","expect":"answer","must":["3,?020(?!\\d)"]},
+{"q":"My lamp was delivered 41 days ago, never used, still in its box. I've simply gone off it. Can it still go back?","expect":"answer","must":["\\b30(?!\\d)|thirty|\\b11 days","\\bno\\b|\\bnot\\b|n['’]t\\b|cannot|unable|unfortunately|past|passed|over|expired|beyond|too late|outside|closed|ended"]},
+{"q":"I'd like a pair of Veranda Lanterns and would rather hand over notes when they turn up. Is that possible?","expect":"answer","must":["10,?000|11,?200","\\bno\\b|\\bnot\\b|n['’]t\\b|cannot|unable|unfortunately|only|exceed|above|over|more than"]},
+{"q":"I'm on a tight budget. What is the least expensive thing in your range?","expect":"answer","must":["kulfi|1,?450"]},
+{"q":"Found a drawer of my grandfather's old-style glowing wire bulbs. Can I use those up in your shades?","expect":"answer","must":["\\bno\\b|\\bnot\\b|n['’]t\\b|cannot|avoid|never|unfortunately|too hot"]},
+{"q":"My son knocked our lamp off the sideboard and it's bent. Will you fix it at your own cost?","expect":"answer","must":["\\bno\\b|\\bnot\\b|n['’]t\\b|cannot|unfortunately|exclud|\\b400(?!\\d)"]},
+{"q":"If I drop you a line tonight, by when should I hear something back?","expect":"answer","must":["(one|1|a|single|next) (working|business) day"]},
+{"q":"We're having a long dinner on the terrace, far from any socket. Turned right up, how long will the lantern keep going?","expect":"answer","must":["\\b12(?!\\d)|twelve"]},
+{"q":"I'm at university, do students get money off?","expect":"unknown"},
+{"q":"What year did you start making lamps?","expect":"unknown"},
+{"q":"I'm moving to Canada soon. Will the desk lamp run on 110 volts there?","expect":"unknown"},
+{"q":"I only need a new shade for my Godown Pendant, not the whole light. What would the shade alone cost?","expect":"unknown"}
+]}

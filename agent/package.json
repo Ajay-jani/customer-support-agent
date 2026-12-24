@@ -1,0 +1,37 @@
+{
+  "name": "site-support-agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/server.ts",
+    "setup": "node --env-file-if-exists=.env src/server.ts --open",
+    "check": "node --env-file-if-exists=.env src/check.ts",
+    "usage": "node --env-file-if-exists=.env src/usage.ts",
+    "eval": "node --env-file-if-exists=.env eval/run.ts",
+    "test": "node --test 'tests/*.test.ts'",
+    "test:setup": "node tests/setup-page.ts",
+    "test:databases": "node tests/databases.ts",
+    "test:sites": "node --env-file-if-exists=.env tests/other-sites.ts",
+    "test:browser": "node tests/browser.ts",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "htmlparser2": "^12.0.0",
+    "mongodb": "^8.0.0",
+    "mysql2": "^3.27.0",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
+    "typescript": "^7.1.2"
+  },
+  "optionalDependencies": {
+    "@huggingface/transformers": "^4.3.2"
+  }
+}

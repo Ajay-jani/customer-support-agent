@@ -1,0 +1,22 @@
+{"questions":[
+{"q":"we have an open balcony that gets soaked every monsoon. which of your lights can i just leave out there??","expect":"answer","must":["veranda"]},
+{"q":"I only want one Kulfi night light for my daughters room, what will i pay for delivery on that","expect":"answer","must":["\\b120\\b|1,?570"]},
+{"q":"can the courier guy take cash at the door for the tripod floor lamp? i dont like paying online","expect":"answer","must":["10,?000"]},
+{"q":"my headboard is realy chunky, whats the thickest the clip on light can grip","expect":"answer","must":["\\b4(\\.0)? ?-?(cm|centim)|\\b40 ?mm|four cent"]},
+{"q":"Bought a desk lamp last week and my wife hates the colour. If you come pick it up from our flat, do I get charged for that?","expect":"answer","must":["\\b150\\b"]},
+{"q":"just opened the parcel and the shade has a big dent in it :( how quick do i have to tell you","expect":"answer","must":["\\b48\\b|two days|2 days"]},
+{"q":"The lantern i got from you 3 years ago wont hold a charge any more. is the battery still under guarentee?","expect":"answer","must":["\\b(2|two)[ -]?years?"]},
+{"q":"the tiffin lamp is a bit dim for my sewing. whats the strongest led i could put in it safely","expect":"answer","must":["\\b7 ?-?w"]},
+{"q":"I run an interior design studio and need 12 pendants for a cafe project, any discount for people like us?","expect":"answer","must":["\\b15 ?(%|per ?cent)"]},
+{"q":"sending 3 lamps to three cousins for diwali and want them wrapped nicely with a note, how much extra","expect":"answer","must":["\\b(100|300)\\b"]},
+{"q":"I ordered the five shade cluster thing in my own colours, if it doesnt suit the room can i send it back?","expect":"answer","must":["fault|defect"]},
+{"q":"do i need a drill or screwdriver to put the floor lamp together when it comes","expect":"answer","must":["\\blegs?\\b|by hand|no tools|without (any )?tools|(don.?t|not) need (any |a )?(tools|drill)"]},
+{"q":"kulfi wali light ek baar full charge karne pe kitne ghante chalti hai?","expect":"answer","must":["\\b20\\b|२०"]},
+{"q":"Bonjour, si la lampe ne me plaît pas, j'ai combien de jours après la livraison pour la renvoyer ?","expect":"answer","must":["\\b30\\b"]},
+{"q":"how long does the veranda lantern take to charge up from empty?","expect":"unknown"},
+{"q":"really want the tripod lamp but it says sold out, when is the next batch coming in","expect":"unknown"},
+{"q":"can i switch the godown pendant on and off with alexa or google home","expect":"unknown"},
+{"q":"how many lumens does the signal wall light give out?","expect":"unknown"},
+{"q":"which city is your workshop in? thinking of driving over on saturday","expect":"unknown"},
+{"q":"I have a toddler who licks everything, is the enamel coating lead free?","expect":"unknown"}
+]}

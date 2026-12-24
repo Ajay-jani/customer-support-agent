@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Website chat setup</title>
+<style>
+  :root{--ink:#16201d;--soft:#55625e;--line:#d8dfdc;--paper:#f4f6f5;--card:#fff;--brand:#14594a;--brand-ink:#fff;--good:#14694f;--good-bg:#e6f3ed;--warn:#7a4b00;--warn-bg:#fdf3df;--bad:#a02a1c;--bad-bg:#fcebe8;color-scheme:light}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font:400 17px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  h1,h2,h3,p{margin:0}
+  h1{font-size:clamp(30px,5vw,44px);line-height:1.12;letter-spacing:-.02em;font-weight:680;text-wrap:balance}
+  h2{font-size:21px;line-height:1.3;font-weight:650}
+  [hidden]{display:none!important}
+  a{color:var(--brand)}
+  button,input{font:inherit;color:inherit}
+  :focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+  button{cursor:pointer;min-height:48px;padding:10px 20px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:550}
+  button:hover{border-color:var(--soft)}
+  button.main{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
+  button.main:hover{background:#0f4639}
+  button.quiet{border-color:transparent;background:none;color:var(--soft);padding-inline:8px;text-decoration:underline;text-underline-offset:3px}
+  button:disabled{opacity:.6;cursor:default}
+  input[type=text],input[type=password],input[type=email],input[type=tel]{width:100%;min-height:48px;padding:10px 14px;border:1px solid #87938f;border-radius:10px;background:#fff}
+  label{display:block;font-weight:550}
+  .hint{color:var(--soft);font-size:15px}
+  main{max-width:1180px;margin:0 auto;padding:clamp(28px,6vw,72px) 20px 80px}
+  .start{max-width:680px;margin:0 auto;display:grid;gap:20px}
+  .start .lead{font-size:19px;color:var(--soft)}
+  .row{display:flex;gap:10px}.row input{flex:1;min-width:0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:clamp(18px,3vw,28px);display:grid;gap:16px}
+  .say{padding:12px 16px;border-radius:10px;font-size:16px}
+  .good{background:var(--good-bg);color:var(--good)}.warn{background:var(--warn-bg);color:var(--warn)}.bad{background:var(--bad-bg);color:var(--bad)}
+  .bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+  .bar::after{content:"";display:block;width:35%;height:100%;border-radius:3px;background:var(--brand);animation:slide 1.6s ease-in-out infinite}
+  @keyframes slide{from{transform:translateX(-100%)}to{transform:translateX(290%)}}
+  @media(prefers-reduced-motion:reduce){.bar::after{animation:none;width:100%}}
+  .sites{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+  .sites button{width:100%;text-align:left;display:flex;justify-content:space-between;gap:16px;align-items:baseline;flex-wrap:wrap}
+  .sites .hint{font-weight:400;overflow-wrap:anywhere}
+  .back{margin-bottom:12px}
+  .top{display:grid;gap:8px;margin-bottom:28px}
+  .cols{display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:28px;align-items:start}
+  .left{display:grid;gap:20px;min-width:0}
+  .cols>.left{grid-column:1;grid-row:1}
+  .preview{grid-column:2;grid-row:1;position:sticky;top:20px;display:grid;gap:10px}
+  iframe{width:100%;height:min(680px,calc(100vh - 90px));min-height:520px;border:1px solid var(--line);border-radius:16px;background:#fff}
+  .code{display:block;padding:14px 16px;border-radius:10px;background:#16201d;color:#e9f1ee;font:15px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere;white-space:pre-line;user-select:all}
+  .actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  ol{margin:0;padding-left:22px;display:grid;gap:6px}
+  details summary{cursor:pointer;font-weight:550;min-height:32px}
+  details[open] summary{margin-bottom:12px}
+  form{display:grid;gap:18px}
+  .pair{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .colour{display:flex;gap:12px;align-items:center}
+  input[type=color]{width:64px;height:48px;padding:4px;border:1px solid #87938f;border-radius:10px;background:#fff;cursor:pointer}
+  fieldset{border:0;margin:0;padding:0;display:grid;gap:8px}legend{padding:0;font-weight:550;margin-bottom:6px}
+  ul.plain{margin:0;padding-left:20px}
+  @media(max-width:960px){.cols{grid-template-columns:minmax(0,1fr)}.preview,.cols>.left{grid-column:1;grid-row:auto;position:static}}
+  @media(max-width:560px){.row{flex-direction:column}.pair{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<main>
+  <noscript><p class="say bad">This page needs JavaScript.</p></noscript>
+
+  <section id="lock" class="start" hidden>
+    <h1>Website chat setup</h1>
+    <form id="lock-form"><label for="password">Setup password</label>
+      <div class="row"><input id="password" type="password" autocomplete="current-password" required><button class="main">Open</button></div>
+      <p class="hint">Whoever installed the agent has it. It is the SETUP_PASSWORD, or part of the link shown when the agent starts.</p></form>
+    <p id="lock-say" class="say bad" role="alert" hidden></p>
+  </section>
+
+  <section id="home" class="start" hidden>
+    <h1>Add a help chat to your website</h1>
+    <p class="lead">Type your website's address. The chat reads your pages and sets itself up.</p>
+    <form id="add"><label for="address">Your website address</label>
+      <div class="row"><input id="address" type="text" inputmode="url" autocomplete="url" autocapitalize="none" spellcheck="false" placeholder="www.myshop.com" required><button class="main">Set up my chat</button></div></form>
+    <div id="reading" hidden><p id="progress" role="status" class="hint"></p><div class="bar" aria-hidden="true"></div></div>
+    <p id="add-say" class="say bad" role="alert" hidden></p>
+    <div id="have" hidden class="left"><h2>Your websites</h2><ul id="sites" class="sites"></ul></div>
+    <details id="ai"><summary id="ai-sum"></summary><ul id="ai-list" class="plain"></ul><p class="hint">Keys are in the agent's .env file. After a change, restart the agent.</p></details>
+  </section>
+
+  <section id="site" hidden>
+    <button class="quiet back" id="back" type="button">All websites</button>
+    <div class="top"><h1 id="name" tabindex="-1"></h1><p id="facts" class="hint"></p></div>
+    <div class="cols">
+      <div class="preview"><h2>Try it</h2><iframe id="frame" title="Preview of the chat"></iframe></div>
+      <div class="left">
+        <div id="notes" class="left"></div>
+        <div class="card">
+          <h2>Put it on your website</h2>
+          <p id="local" class="say warn" hidden>The agent is still running on this computer only, so visitors can't reach it yet. Put the agent online first, open this page there, and copy the line from it.</p>
+          <div id="plugin" class="left" hidden>
+            <ol><li>Download the plugin.</li><li>In WordPress, open Plugins, Add New, Upload Plugin, and choose the file.</li><li>Press Activate. The chat is on every page.</li></ol>
+            <div class="actions"><button class="main" id="download" type="button">Download the plugin</button></div>
+          </div>
+          <div id="line" class="left">
+            <p id="where"></p>
+            <code class="code" id="code"></code>
+            <div class="actions"><button class="main" id="copy" type="button">Copy this line</button></div>
+          </div>
+          <div class="actions"><button id="check" type="button">Is it on my website?</button></div>
+          <p id="check-say" class="say" role="status" hidden></p>
+        </div>
+        <div class="card">
+          <h2>What visitors see</h2>
+          <p class="hint">Filled in from your website. Change anything that isn't right.</p>
+          <form id="edit">
+            <div><label for="siteName">Name</label><input id="siteName" type="text" maxlength="60" required></div>
+            <div><label for="about">The chat says "Ask about..."</label><input id="about" type="text" maxlength="160"></div>
+            <div><label for="accent">Colour</label><div class="colour"><input id="accent" type="color"><span class="hint">Used for the button and the top of the chat</span></div></div>
+            <div class="pair"><div><label for="email">Email for visitors</label><input id="email" type="email"></div><div><label for="phone">Phone for visitors</label><input id="phone" type="tel"></div></div>
+            <div class="pair"><div><label for="whatsapp">WhatsApp</label><input id="whatsapp" type="tel" placeholder="+91 98765 43210"></div><div><label for="contactPage">Contact page</label><input id="contactPage" type="text" inputmode="url"></div></div>
+            <fieldset><legend>Question buttons</legend>
+              <input type="text" class="q" aria-label="Question button 1" maxlength="100"><input type="text" class="q" aria-label="Question button 2" maxlength="100"><input type="text" class="q" aria-label="Question button 3" maxlength="100"></fieldset>
+            <div class="actions"><button class="main">Save changes</button></div>
+            <p id="edit-say" class="say" role="status" hidden></p>
+          </form>
+        </div>
+        <div class="card" id="missed" hidden>
+          <h2>Questions your website doesn't answer</h2>
+          <p class="hint">Visitors asked these. Add the answers to your website and the chat learns them.</p>
+          <ul id="missed-list" class="plain"></ul>
+        </div>
+        <div class="card">
+          <h2>Keep it up to date</h2>
+          <p class="hint">The chat reads your website again every 6 hours. If you have just changed something, read it now.</p>
+          <div class="actions"><button id="reread" type="button">Read my website now</button><button class="quiet" id="remove" type="button">Remove this chat</button></div>
+          <p id="keep-say" class="say" role="status" hidden></p>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+<script src="/setup/setup.js"></script>
+</body>
+</html>

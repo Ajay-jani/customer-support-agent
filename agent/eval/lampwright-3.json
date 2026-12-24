@@ -1,0 +1,146 @@
+{
+ "questions": [
+  {
+   "q": "My parcel turned up with a cracked shade, what now?",
+   "expect": "answer",
+   "must": [
+    "48 hours|photo"
+   ],
+   "url": "/help"
+  },
+  {
+   "q": "What does postage cost on a 2000 rupee order?",
+   "expect": "answer",
+   "must": [
+    "120"
+   ],
+   "url": "/policies/shipping"
+  },
+  {
+   "q": "How long will it take to reach a small town?",
+   "expect": "answer",
+   "must": [
+    "5 to 8"
+   ],
+   "url": "/policies/shipping"
+  },
+  {
+   "q": "Can you deliver to Dubai?",
+   "expect": "answer",
+   "must": [
+    "not ship|India"
+   ],
+   "url": "/policies/shipping"
+  },
+  {
+   "q": "how much is the godown pendant",
+   "expect": "answer",
+   "must": [
+    "6,?400"
+   ],
+   "url": "/lamps/godown-pendant"
+  },
+  {
+   "q": "What is the cheapest lamp you sell?",
+   "expect": "answer",
+   "must": [
+    "Kulfi",
+    "1,?450"
+   ],
+   "url": "/lamps/kulfi-night-light"
+  },
+  {
+   "q": "Is the tripod lamp available right now?",
+   "expect": "answer",
+   "must": [
+    "out of stock|not in stock|sold out|not available|unavailable"
+   ],
+   "url": "/lamps/tripod-floor-lamp"
+  },
+  {
+   "q": "Can I leave the lantern out in the rain?",
+   "expect": "answer",
+   "must": [
+    "IP65|safe"
+   ],
+   "url": "/lamps/veranda-lantern"
+  },
+  {
+   "q": "Is there a charge for paying cash to the courier?",
+   "expect": "answer",
+   "must": [
+    "50"
+   ],
+   "url": "/policies/payments"
+  },
+  {
+   "q": "Are batteries under warranty?",
+   "expect": "answer",
+   "must": [
+    "2 years"
+   ],
+   "url": "/policies/warranty"
+  },
+  {
+   "q": "What time do you open on Saturday?",
+   "expect": "answer",
+   "must": [
+    "10"
+   ],
+   "url": "/contact"
+  },
+  {
+   "q": "How long does the night light last on one charge?",
+   "expect": "answer",
+   "must": [
+    "20 hours"
+   ],
+   "url": "/lamps/kulfi-night-light"
+  },
+  {
+   "q": "Which lamps cost less than 3000 rupees?",
+   "expect": "answer",
+   "must": [
+    "Kulfi",
+    "Clip"
+   ],
+   "url": "/lamps"
+  },
+  {
+   "q": "Can I send back a Rangoli cluster if I do not like it?",
+   "expect": "answer",
+   "must": [
+    "cannot|can.t|not"
+   ],
+   "url": "/policies/returns"
+  },
+  {
+   "q": "How heavy is the tripod floor lamp?",
+   "expect": "answer",
+   "must": [
+    "6\\.4"
+   ],
+   "url": "/lamps/tripod-floor-lamp"
+  },
+  {
+   "q": "Do you have a showroom in Mumbai I can visit?",
+   "expect": "unknown"
+  },
+  {
+   "q": "Can I pay in monthly instalments?",
+   "expect": "unknown"
+  },
+  {
+   "q": "Does the tiffin lamp work with Alexa?",
+   "expect": "unknown"
+  },
+  {
+   "q": "Do you have a student discount?",
+   "expect": "unknown"
+  },
+  {
+   "q": "What is the phone number for support?",
+   "expect": "unknown"
+  }
+ ]
+}

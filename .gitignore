@@ -1,0 +1,14 @@
+node_modules/
+.next/
+.env
+.env.local
+.data/
+agent/sites/
+*.tsbuildinfo
+next-env.d.ts
+.DS_Store
+
+# Local test websites, not part of the product
+demo-site/
+encircle-site/
+agent/eval/encircle.json

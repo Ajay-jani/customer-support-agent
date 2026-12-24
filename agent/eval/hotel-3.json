@@ -1,0 +1,22 @@
+{"questions":[
+{"q":"our train gets in about 1 in the afternoon, whats the earliest we can get in to the room?","expect":"answer","must":["\\b(3|three)( ?:?00)? ?(p\\.?m|o.?clock)|15[:.h]00"]},
+{"q":"flight lands late so we wont reach you till nearly midnight. will we be locked out??","expect":"answer","must":["\\bkey\\b"]},
+{"q":"my wife wont travel without our cat Biscuit, ok to bring him?","expect":"answer","must":["\\bcats?\\b","\\bno\\b|\\bnot\\b|cannot|can.?t|unable|unfortunately|only dogs"]},
+{"q":"thinking of bringing the labrador with us, what do you add to the bill for him per night","expect":"answer","must":["\\b15\\b"]},
+{"q":"we drive a tesla, do you charge anything to plug it in overnight","expect":"answer","must":["\\b8\\b"]},
+{"q":"Mum has been taken ill and we're due with you in 4 days. If I call it off now what do I lose?","expect":"answer","must":["(first|1st|one|1) night"]},
+{"q":"how much do i have to put down up front if i reserve the heron room","expect":"answer","must":["\\b25 ?(%|per ?cent)|36\\.25"]},
+{"q":"my gran cant manage stairs and needs somthing to hold on to in the shower, which room should i get her","expect":"answer","must":["\\breed\\b"]},
+{"q":"two adults plus kids aged 8 and 10, all in one room please. what would a night cost us","expect":"answer","must":["\\b230\\b"]},
+{"q":"I'm coeliac and my partner eats no animal products, can the kitchen feed us in the evening and do we need to warn you?","expect":"answer","must":["\\b(a|one|1) (full )?day|24 hours|day (ahead|before)|in advance"]},
+{"q":"forgot to pack my hair dryer, is there one in the room or do i need to buy one","expect":"answer","must":["\\bdesk\\b|reception"]},
+{"q":"we're only there tuesday night, can we eat dinner at the hotel?","expect":"answer","must":["thurs"]},
+{"q":"subah ka nashta kitne baje tak milta hai? hum log late uthte hain","expect":"answer","must":["\\b10\\b|१०"]},
+{"q":"Bonjour, quel est le prix par nuit de votre chambre la moins chère ?","expect":"answer","must":["\\b110\\b"]},
+{"q":"what time does the kitchen start serving dinner on a friday?","expect":"unknown"},
+{"q":"will my 9 year old be free if we squeeze into the heron room instead of the suite","expect":"unknown"},
+{"q":"are your car chargers type 2, and how many kw do they do?","expect":"unknown"},
+{"q":"our flight home isnt till evening, can you hold our suitcases after we check out","expect":"unknown"},
+{"q":"how far are you from the nearest train station, and is it walkable?","expect":"unknown"},
+{"q":"do you have a cot we could borrow for a 7 month old baby","expect":"unknown"}
+]}

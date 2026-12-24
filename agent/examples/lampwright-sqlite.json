@@ -1,0 +1,23 @@
+{
+  "siteName": "Lampwright",
+  "siteUrl": "http://localhost:3000",
+  "about": "our lamps, delivery, returns and repairs",
+  "contact": { "email": "care@lampwright.example", "url": "http://localhost:3000/contact" },
+  "allowedOrigins": ["http://localhost:3000"],
+  "accent": "#1f4b43",
+  "suggestions": ["How long does delivery take?", "What's your cheapest lamp?", "Can I return a lamp?"],
+  "sources": [
+    {
+      "type": "sqlite",
+      "file": "lampwright.db",
+      "collections": [
+        {
+          "table": "products", "kind": "lamp", "title": "{name}", "url": "/lamps/{slug}", "price": "price", "currency": "₹",
+          "body": ["Type: {category}", "Price: ₹{price}", "{in_stock?In stock:Out of stock}", "Colours: {colour_name}", "Height: {height_cm} cm", "Weight: {weight_kg} kg", "Bulb: {bulb}", "{dimmable?Dimmable:Not dimmable}", "Outdoors: {outdoor}", "{description}"]
+        },
+        { "table": "faqs", "kind": "faq", "title": "{question}", "body": ["{answer}"], "url": "/help#{slug}", "where": { "published": 1 } },
+        { "table": "pages", "kind": "policy", "title": "{title}", "body": ["{body}"], "url": "{path}" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{"questions":[
+{"q":"hi do u guys shp to usa my bro lives in texas wantd to snd him a lampp","expect":"answer","must":["\\bindia\\b|\\bnot?\\b|don.?t|cannot|can.?t|unable"]},
+{"q":"tifin dsk lamp how lng is the wire n can i dimm it or only on off","expect":"answer","must":["\\b1\\.8|\\b180 ?cm","\\bdim|\\byes\\b"],"mustNot":["not dimmable|(can.?t|cannot) be dimmed"]},
+{"q":"im in mumbai wen will my ordr com aftr u pack it also how do i trak it plz","expect":"answer","must":["\\b(2|two)\\b[^.]{0,12}\\b(4|four)\\b","link|e-?mail"]},
+{"q":"lamp wapis bhej dia h workshop pohch gya ab pese kitne dinn me ayenge bhai","expect":"answer","must":["\\b7(?!\\d)|\\bsaat\\b|\\bsat\\b|seven"]},
+{"q":"cod me extra chrge lagta h kya kitna plz btao jldi","expect":"answer","must":["\\b50(?!\\d)|pachaa?s|fifty"]},
+{"q":"sundy ko workshp khula rehta h kya aur baki din kitne bje tk","expect":"answer","must":["\\bclosed?\\b|\\bband\\b|\\bbandh\\b|\\bnahi|\\bnot\\b|\\bno\\b|saturday|shaniva?a?r","\\b(6|18|six)(?!\\d)|chh?[ae]h?\\b"]},
+{"q":"signl wal lite ka prise kya h or blub sath me ata h ya alg se lena pdega","expect":"answer","must":["3,?200","\\bbulb\\b|\\bled\\b|gu10|includ|\\bsaa?th\\b|\\byes\\b|\\bhaa?n\\b"]},
+{"q":"shde got oily frm kichen smoke wat do i wipe it wth is bleech ok","expect":"answer","must":["damp|moist|soft|cloth","\\bnot?\\b|don.?t|avoid|never|dull"]},
+{"q":"jst orderd 10 min ago rong colour pikd omg can u stil chnge it n is ther a fee","expect":"answer","must":["dispatch|ship|sent out|leaves|working day","free|no (extra )?(fee|charge|cost)|without (any )?(charge|cost)|not? (be )?charge"]},
+{"q":"ok so my sister is getin maried nxt month n she moved to this tiny vilage nr nagpur evry1 is buyin her mixers n bedsheets lol i thot a lamp wud be nicer mum agrees dad dsnt care anyway the thing is posties there r super slow so aftr u hav packd it how mny days til it reachs a smal place like tht not a big city","expect":"answer","must":["\\b(5|five)\\b[^.]{0,12}\\b(8|eight)\\b"]},
+{"q":"u wont belive the week i had first the car broke then the roof startd leekin al nite in the rain n my kid put buckets evrywhere but we missd the corner were the tiffin lamp was so it got totaly soakd n now its ded i only bougt it last yr n i no u hav that 5 yr thing so wud the waranty pay for this or no","expect":"answer","must":["\\bnot\\b|\\bno\\b|n['’]t\\b|unfortunately|exclud"]},
+{"q":"tripd flor lamp how tal is it n how hevy need to cary up 3 flors","expect":"answer","must":["\\b148(?!\\d)|\\b1\\.48(?!\\d)","\\b6\\.4(?!\\d)"]},
+{"q":"godwn pendnt how wide is the shad n wats the cost of it","expect":"answer","must":["\\b40(?!\\d)","6,?400"]},
+{"q":"my lamps waranty finishd how much u take to repare it n do u kep parts if u dont make tht modl anymor","expect":"answer","must":["\\b400(?!\\d)","\\b(10|ten)\\b"]},
+{"q":"forgt to put my gst no on the ordr its alredy left ur place can u ad it to the bil now plz","expect":"answer","must":["\\bnot\\b|\\bno\\b|n['’]t\\b|cannot|unable|unfortunately|only before"]},
+{"q":"verandah lantrn charg with usb c or sum other plug i lost al my old chargrs","expect":"unknown"},
+{"q":"rangoli clustr thing if i ordr today how mny weeks u need to make it hav a party cumin","expect":"unknown"},
+{"q":"clip redin lite wat is the cabel lenth my soket is far frm bed","expect":"unknown"},
+{"q":"do u snd ur own electrishun to fit the wal lite n wat dos he charg","expect":"unknown"},
+{"q":"got 2 old lamps frm anothr brand can i giv u those n get sum money of a new 1","expect":"unknown"}
+]}

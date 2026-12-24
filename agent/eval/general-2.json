@@ -1,0 +1,22 @@
+{"questions":[
+{"q":"Landed here from an advert. In one or two lines, what does Lampwright do?","expect":"answer","must":["lamp|light|lantern"]},
+{"q":"is dis a shoping site or jst a blog abot lamps, can i acctually by things","expect":"answer","must":["lamp|light|\\bbuy\\b|\\border|\\bshop\\b|\\byes\\b"]},
+{"q":"What are you able to do for me, chat thing?","expect":"answer","must":["lamp|light|product|deliver|shipping|return|refund|warrant|order|payment|polic|question"]},
+{"q":"plz tel me somthing abot ur compny im new hear","expect":"answer","must":["lamp|light|lantern|workshop"]},
+{"q":"namaste, pehli baar aaya hu, aap log kya banate ho aur kaise shuru karu?","expect":"answer","must":["lamp|light|lantern|लैंप|लाइट"]},
+{"q":"wich rooms or places in a home do u hav things for","expect":"answer","must":["lamp|light|lantern|pendant|bed|desk|wall|table|porch|outdoor"]},
+{"q":"Before I order, which of your rules and policies ought I to know about?","expect":"answer","must":["deliver|shipping|return|refund|warrant|payment|cancel"]},
+{"q":"We need a matching pair of Godown Pendants above the kitchen island. What's the bill for both?","expect":"answer","must":["12,?800(?!\\d)"]},
+{"q":"One clip reading light, posted to me, and I'll hand the courier the money. What exact sum should I have ready?","expect":"answer","must":["2,?070(?!\\d)"]},
+{"q":"I'm an architect fitting out a small office with 8 of your lamps. Do I qualify for the trade rate?","expect":"answer","must":["\\b10(?!\\d)|\\bten\\b|\\b(2|two) (more|short)","\\bno\\b|\\bnot\\b|n['’]t\\b|cannot|unfortunately|only|short|minimum|at least|or more|more lamps|two more|2 more"]},
+{"q":"There's a spare 20 watt LED with the big E27 screw in my cupboard. Alright to put it in the Godown Pendant?","expect":"answer","must":["\\b15 ?-?(w|watt)"]},
+{"q":"Our front door has a roof over it but the wall is open to the air. Would the hooded light survive there?","expect":"answer","must":["\\byes\\b|\\bfine\\b|\\bsafe\\b|suitable|ip ?54|covered|\\bok(ay)?\\b"]},
+{"q":"What shades does the little bedside one come in? My niece is fussy.","expect":"answer","must":["\\brose\\b","pista"]},
+{"q":"Once the big three-legged lamp is standing, can I aim the light at a wall instead of the floor?","expect":"answer","must":["\\btilt|\\b90(?!\\d)|\\byes\\b"]},
+{"q":"I have an antique walnut bedhead. Will the clamp on your reading light leave dents or scratches?","expect":"answer","must":["\\bfelt\\b"]},
+{"q":"I do everything through Google Pay style apps on my phone and own no cards. Can I still settle up?","expect":"answer","must":["\\bupi\\b"]},
+{"q":"Can I buy a voucher for someone so they pick their own lamp?","expect":"unknown"},
+{"q":"Is there any plastic in the packaging, or is it all recyclable?","expect":"unknown"},
+{"q":"How wide is the drum shade on the Tripod Floor Lamp?","expect":"unknown"},
+{"q":"Could you engrave my parents' names on the base of a desk lamp for their anniversary?","expect":"unknown"}
+]}

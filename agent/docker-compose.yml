@@ -1,0 +1,22 @@
+# Puts the agent online with https. Fill in .env first, then: docker compose up -d
+services:
+  agent:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      SETUP_PASSWORD: ${SETUP_PASSWORD:?Fill in SETUP_PASSWORD in the .env file}
+      TRUST_PROXY: "1" # only Caddy below can reach the agent
+      AGENT_CONFIG: ""
+      PORT: "4000"
+    volumes: [agent:/config]
+  caddy: # gets and renews the https certificate by itself
+    image: caddy:2-alpine
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${DOMAIN:?Fill in DOMAIN in the .env file, such as chat.mysite.com} --to agent:4000
+    ports: ["80:80", "443:443"]
+    volumes: [caddy:/data]
+    depends_on: [agent]
+volumes:
+  agent:
+  caddy:

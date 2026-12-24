@@ -1,0 +1,24 @@
+{
+ "questions": [
+  {"q":"How many days do I have to send something back?","expect":"answer","must":["\\b30\\b"],"url":"/policies/returns"},
+  {"q":"is delivery free?","expect":"answer","must":["3,?000"],"url":"/policies/shipping"},
+  {"q":"how long does shipping take if I'm not in a metro city","expect":"answer","must":["5 (to|-|–) 8"],"url":"/policies/shipping"},
+  {"q":"Do you ship outside India?","expect":"answer","must":["(do not|don.t|only|not) "],"mustNot":["40 countries","2,?500"],"url":"/policies/shipping"},
+  {"q":"How long is the warranty?","expect":"answer","must":["\\b5\\b|five"],"url":"/policies/warranty"},
+  {"q":"my lamp came broken, what now","expect":"answer","must":["photo","48"],"url":"damaged-on-arrival"},
+  {"q":"What bulb does the Tiffin Desk Lamp use?","expect":"answer","must":["E14"],"url":"/lamps/tiffin-desk-lamp"},
+  {"q":"How tall is the tripod floor lamp?","expect":"answer","must":["148"],"url":"/lamps/tripod-floor-lamp"},
+  {"q":"can I leave the veranda lantern out in the rain","expect":"answer","must":["IP65|safe|yes"],"url":"/lamps/veranda-lantern"},
+  {"q":"Can I pay cash on delivery?","expect":"answer","must":["cash on delivery|yes"],"url":"/policies/payments"},
+  {"q":"What's your cheapest lamp?","expect":"answer","must":["Kulfi","1,?450"],"mustNot":["Clip"],"url":"/lamps/kulfi-night-light"},
+  {"q":"which lamps are under 3000 rupees?","expect":"answer","must":["Kulfi","Clip"],"mustNot":["Signal","Tiffin"],"url":"/lamps/"},
+  {"q":"how do i clean the shade","expect":"answer","must":["damp"],"url":"clean-the-shade"},
+  {"q":"Do you sell spare parts?","expect":"answer","must":["\\b10\\b|ten"],"url":"/policies/warranty"},
+  {"q":"Can I cancel my order?","expect":"answer","must":["dispatch"],"url":"cancel-order"},
+  {"q":"Do you have a showroom in Mumbai?","expect":"unknown"},
+  {"q":"Is there a student discount?","expect":"unknown"},
+  {"q":"Are your lamps made from recycled aluminium?","expect":"unknown"},
+  {"q":"What is the capital of France?","expect":"unknown"},
+  {"q":"How heavy is the Rangoli Cluster Pendant?","expect":"unknown"}
+ ]
+}
