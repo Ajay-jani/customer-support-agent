@@ -383,7 +383,7 @@
       modal();
       if (seen && !calm()) panel.animate([{ opacity: 0.5 }, { opacity: 1 }], 140);
     }
-    size.onclick = () => setFull(!isFull());
+    size.onclick = () => { setFull(!isFull()); size.focus(); }; // Safari does not focus a clicked button, and then Escape would not reach the chat
 
     /** The size a visitor chose, on this device. The styles also keep it inside the window when that becomes smaller. */
     const SIZE = "support-agent-size";

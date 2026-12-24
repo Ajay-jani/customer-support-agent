@@ -22,7 +22,7 @@ npm run setup                         # opens the setup page
 
 | Your website | Where it goes |
 |---|---|
-| **Next.js** | `app/layout.tsx`, the two lines below |
+| **Next.js** | `app/layout.tsx`, the two lines below. Better: the [ready component](agent/integrations/nextjs/SupportChat.tsx), which keeps the chat on the screen when a link opens another page |
 | **WordPress** | Download the plugin from the setup page, upload it, activate |
 | **Shopify** | `theme.liquid`, before `</body>` |
 | **Webflow, Wix, Squarespace** | Settings > Custom code > Footer |
@@ -32,6 +32,14 @@ npm run setup                         # opens the setup page
 import Script from "next/script";                    // top of app/layout.tsx
 <Script src="https://chat.mysite.com/widget.js" />   // just before </body>
 ```
+
+**The ready component for Next.js:** copy the file into `components/`, put `<SupportChat />` just before `</body>`, and add this line to the **website's** `.env.local` (not the agent's):
+
+```bash
+NEXT_PUBLIC_SUPPORT_AGENT_URL=https://chat.mysite.com
+```
+
+Visitors can drag the edges of the chat to change its size, open it on the full screen, or minimise it. On a phone it always fills the screen. Nothing to set up.
 
 ## 3. AI keys (free)
 

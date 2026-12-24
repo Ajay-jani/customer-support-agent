@@ -6,7 +6,7 @@ A chat that answers customers from a website's own FAQs, policies and product pa
 
 - `agent/` is the product.
 - The test websites (a made-up lamp shop and a local company site) are not in this repository. `npm test` works without them. `npm run test:browser` and `npm run test:databases` need the lamp shop in `demo-site/`, next to `agent/`.
-- `agent/integrations/nextjs/SupportChat.tsx` is a component for Next.js that takes the agent's address from `NEXT_PUBLIC_SUPPORT_AGENT_URL`, for sites with separate test and live versions.
+- `agent/integrations/nextjs/SupportChat.tsx` is a component for Next.js that takes the agent's address from `NEXT_PUBLIC_SUPPORT_AGENT_URL`, for sites with separate test and live versions. It also opens the links in the chat without reloading the page.
 - `agent/integrations/wordpress/` is a small plugin that adds the chat to WordPress. The setup page hands it out ready to use.
 
 ## Run it
@@ -71,6 +71,14 @@ In a mapping, `{column}` inserts a value, and a line is left out when its column
 **Use a database user that can only read, and only list public content.** Never connect tables that hold customers, orders or passwords: anything the agent can read, it can repeat to a visitor.
 
 MySQL 8 without TLS refuses password login. Use TLS, or for a database on the same machine add `?allowPublicKeyRetrieval=true` to the connection address.
+
+### Links in the chat, on sites that change pages without reloading
+
+On an ordinary site a link in the chat loads the next page, and the chat opens there again as it was. A site with its own page system (React, Vue, Next.js) can open the link itself, so the chat never leaves the screen. The Next.js component does this. Elsewhere, add one listener with your router's own function:
+
+```js
+addEventListener("support-agent:navigate", (e) => { e.preventDefault(); router.push(e.detail.url); });
+```
 
 ## How an answer is made
 
@@ -164,7 +172,7 @@ Run these in `agent/`:
 |---|---|
 | `npm test` | Checks on AI replies, attacks, limits, messy data, 20,000 documents, and every defect found in review |
 | `npm run eval -- examples/lampwright-sqlite.json eval/lampwright.json` | The 20-question test with live AI, paced to stay inside the free limits. Add `--no-ai` to test without a key |
-| `npm run test:browser` | Phone, keyboard, limits and lost connection, in Chrome. Ports 4000, 4100 and 5100 must be free |
+| `npm run test:browser` | Phone, keyboard, size, links, limits and lost connection, in Chrome. Ports 3300, 4100, 4150, 5100 and 5300 must be free |
 | `npm run test:setup` | The setup page in Chrome, from an empty agent to a chat on a website. Ports 4100 and 5100 must be free |
 | `npm run test:sites` | Three other businesses, each with its own database, structure and kind of website: a clinic (PostgreSQL), a software company (MongoDB) and a restaurant (MySQL). Add `-- --keep` to try them yourself on ports 6101 to 6103. Needs Docker |
 | `npm run test:databases` | The same 20 questions on real PostgreSQL, pgvector, MySQL, MariaDB, MongoDB, Qdrant, Chroma, Weaviate, Pinecone (its local version), a REST API and WordPress. Needs Docker |
